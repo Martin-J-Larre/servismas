@@ -11,11 +11,12 @@ const connection = async () => {
     console.log("Conexión a MySQL exitosa.");
     console.log("Base de datos:", rows[0].databaseName);
     console.log("Versión de MySQL:", rows[0].mysqlVersion);
+
+    return true;
   } catch (error) {
     console.error("Error al conectar con MySQL:", error.message);
-  } finally {
-    await pool.end();
+    throw error;
   }
 };
 
-connection();
+export default connection;
