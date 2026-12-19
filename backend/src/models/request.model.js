@@ -155,16 +155,19 @@ export const getMyRequestById = async (requestId, clientId) => {
 };
 
 // Obtener las solicitudes recibidas por el prestador
+// Obtener las solicitudes recibidas por el prestador
 export const getMyProviderRequests = async (providerId) => {
   const [requests] = await pool.execute(
     `SELECT
       s.id_solicitud AS id,
-      s.informacion_servicio AS description,
+      s.descripcion_servicio_snapshot AS description,
       s.direccion AS address,
       s.fecha_realizacion AS serviceDate,
       s.fecha_solicitud AS requestDate,
       s.estado AS status,
-      s.costo_visita_presupuesto AS visitCost,
+      s.costo_visita_snapshot AS visitCost,
+      s.precio_referencia_snapshot AS referencePrice,
+      s.presupuesto_prestador AS providerBudget,
       s.precio_final_acordado AS agreedPrice,
 
       s.id_usuario_cliente AS clientId,
@@ -185,7 +188,7 @@ export const getMyProviderRequests = async (providerId) => {
       ON s.id_servicio = sv.id_servicio
 
     INNER JOIN categoria c
-      ON sv.id_categoria = c.id_categoria
+      ON s.id_categoria_snapshot = c.id_categoria
 
     INNER JOIN tipo_servicio ts
       ON c.id_tipo_servicio = ts.id_tipo_servicio
@@ -204,15 +207,20 @@ export const getProviderRequestById = async (requestId, providerId) => {
   const [requests] = await pool.execute(
     `SELECT
       s.id_solicitud AS id,
-      s.informacion_servicio AS description,
+      s.descripcion_servicio_snapshot AS description,
       s.direccion AS address,
       s.fecha_realizacion AS serviceDate,
+      s.hora_inicio AS startTime,
+      s.hora_fin AS endTime,
       s.fecha_solicitud AS requestDate,
       s.estado AS status,
-      s.costo_visita_presupuesto AS visitCost,
+      s.costo_visita_snapshot AS visitCost,
+      s.precio_referencia_snapshot AS referencePrice,
+      s.presupuesto_prestador AS providerBudget,
       s.precio_final_acordado AS agreedPrice,
 
       s.id_usuario_cliente AS clientId,
+      s.id_servicio AS serviceId,
 
       CONCAT(u.nombre, ' ', u.apellido) AS clientName,
 
@@ -229,7 +237,7 @@ export const getProviderRequestById = async (requestId, providerId) => {
       ON s.id_servicio = sv.id_servicio
 
     INNER JOIN categoria c
-      ON sv.id_categoria = c.id_categoria
+      ON s.id_categoria_snapshot = c.id_categoria
 
     INNER JOIN tipo_servicio ts
       ON c.id_tipo_servicio = ts.id_tipo_servicio
