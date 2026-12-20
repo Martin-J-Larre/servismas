@@ -1,3 +1,4 @@
+
 import {
   ClipboardList,
   MapPin,
@@ -10,19 +11,6 @@ import {
 
 import styles from "./ServiceSummary.module.css";
 
-const categories = [
-  { id: 1, name: "Electricidad" },
-  { id: 2, name: "Plomería" },
-  { id: 3, name: "Gasista" },
-  { id: 4, name: "Pintura" },
-  { id: 5, name: "Carpintería" },
-  { id: 6, name: "Albañilería" },
-  { id: 7, name: "Refrigeración" },
-  { id: 8, name: "Limpieza" },
-  { id: 9, name: "Jardinería" },
-  { id: 10, name: "Otros" },
-];
-
 const formatPrice = (value) => {
   if (value === "" || value === null || value === undefined) {
     return null;
@@ -30,28 +18,26 @@ const formatPrice = (value) => {
 
   const amount = Number(value);
 
-  if (!Number.isFinite(amount)) {
+  if (!Number.isFinite(amount) || amount < 0) {
     return null;
   }
 
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
     currency: "ARS",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
 };
 
 const ServiceSummary = ({ formData }) => {
   const availableDays = formData.availability.filter((day) => day.enabled);
 
-  const configuredDays = availableDays.filter((day) => day.start && day.end);
-
-  const selectedCategory = categories.find(
-    (category) => category.id === Number(formData.categoryId),
+  const configuredDays = availableDays.filter(
+    (day) => day.start && day.end,
   );
 
   const hasName = formData.name.trim().length > 0;
-  const hasCategory = Boolean(selectedCategory);
+  const hasCategory = Boolean(formData.categoryId);
   const hasDescription = formData.description.trim().length > 0;
   const hasImages = formData.images.length > 0;
 
@@ -66,13 +52,11 @@ const ServiceSummary = ({ formData }) => {
         .join(", ")
     : "Zona sin especificar";
 
-  const minimumPrice = formatPrice(formData.priceMin);
-  const maximumPrice = formatPrice(formData.priceMax);
+  const price = formatPrice(formData.costoVisita);
 
-  const hasValidPriceRange =
-    minimumPrice !== null &&
-    maximumPrice !== null &&
-    Number(formData.priceMin) <= Number(formData.priceMax);
+  const hasValidPrice =
+    price !== null &&
+    formData.costoVisita !== "";
 
   return (
     <aside className={styles.card}>
@@ -94,7 +78,9 @@ const ServiceSummary = ({ formData }) => {
 
         <div className={styles.previewContent}>
           <span className={styles.category}>
-            {selectedCategory?.name || "Categoría del servicio"}
+            {hasCategory
+              ? "Categoría seleccionada"
+              : "Categoría del servicio"}
           </span>
 
           <h3>{hasName ? formData.name : "Nombre de tu servicio"}</h3>
@@ -145,7 +131,9 @@ const ServiceSummary = ({ formData }) => {
                     : "días disponibles"}
                 </strong>
 
-                <small>{availableDays.map((day) => day.day).join(", ")}</small>
+                <small>
+                  {availableDays.map((day) => day.day).join(", ")}
+                </small>
 
                 {configuredDays.length < availableDays.length && (
                   <small className={styles.pendingText}>
@@ -167,24 +155,22 @@ const ServiceSummary = ({ formData }) => {
           </span>
 
           <div className={styles.detailContent}>
-            <span className={styles.detailLabel}>Precio orientativo</span>
+            <span className={styles.detailLabel}>
+              Precio de visita o presupuesto
+            </span>
 
-            {formData.pricingType === "agreement" ? (
-              <strong>A convenir</strong>
-            ) : hasValidPriceRange ? (
-              <strong>
-                {minimumPrice} – {maximumPrice}
-              </strong>
+            {hasValidPrice ? (
+              <strong>{price}</strong>
             ) : (
               <strong className={styles.mutedText}>
-                Completá el rango de precios
+                Precio pendiente
               </strong>
             )}
 
             <small>
-              {formData.pricingType === "agreement"
-                ? "Acordado con el cliente"
-                : "Importes en pesos argentinos"}
+              {Number(formData.costoVisita) === 0
+                ? "Visita o evaluación gratuita"
+                : "Importe en pesos argentinos"}
             </small>
           </div>
         </div>
@@ -240,15 +226,9 @@ const ServiceSummary = ({ formData }) => {
             Configurar disponibilidad
           </li>
 
-          <li
-            className={
-              formData.pricingType === "agreement" || hasValidPriceRange
-                ? styles.completed
-                : ""
-            }
-          >
+          <li className={hasValidPrice ? styles.completed : ""}>
             <span />
-            Definir el precio
+            Definir el precio de visita o presupuesto
           </li>
         </ul>
       </div>

@@ -1,3 +1,4 @@
+
 import { useEffect, useId, useState } from "react";
 import { MapPin, LoaderCircle } from "lucide-react";
 import { searchAddresses } from "../../../services/geocoding.service";
@@ -7,7 +8,9 @@ const formatAddress = (address, mode) => {
   if (!address) return "";
 
   if (mode === "coverage") {
-    return [address.locality, address.province].filter(Boolean).join(", ");
+    return [address.locality, address.province]
+      .filter(Boolean)
+      .join(", ");
   }
 
   const street = [address.street, address.houseNumber]
@@ -20,11 +23,15 @@ const formatAddress = (address, mode) => {
 };
 
 const isValidAddress = (address, mode) => {
+  if (!address) return false;
+
   const hasCoordinates =
-    Number.isFinite(address.latitude) && Number.isFinite(address.longitude);
+    Number.isFinite(address.latitude) &&
+    Number.isFinite(address.longitude);
 
   const hasLocation =
-    Boolean(address.locality?.trim()) && Boolean(address.province?.trim());
+    Boolean(address.locality?.trim()) &&
+    Boolean(address.province?.trim());
 
   if (mode === "coverage") {
     return hasLocation && hasCoordinates;
@@ -61,40 +68,56 @@ const AddressAutocomplete = ({
   const [error, setError] = useState("");
   const [isSelected, setIsSelected] = useState(Boolean(value));
 
+  // Sincroniza el campo cuando cambia la ubicación desde el formulario padre.
   useEffect(() => {
-    if (value) {
-      setQuery(formatAddress(value, mode));
-      setIsSelected(true);
-    }
+    setQuery(formatAddress(value, mode));
+    setIsSelected(Boolean(value));
+    setSuggestions([]);
+    setError("");
   }, [value, mode]);
 
+  // Busca ubicaciones y cancela las peticiones anteriores.
   useEffect(() => {
     if (query.trim().length < 3 || isSelected) {
       setSuggestions([]);
+      setIsLoading(false);
       setError("");
       return;
     }
+
+    const controller = new AbortController();
 
     const timeoutId = setTimeout(async () => {
       try {
         setIsLoading(true);
         setError("");
 
-        const results = await searchAddresses(query);
+        const results = await searchAddresses(query, {
+          signal: controller.signal,
+        });
 
-        setSuggestions(
-          results.filter((address) => isValidAddress(address, mode)),
-        );
+        if (!controller.signal.aborted) {
+          setSuggestions(
+            results.filter((address) => isValidAddress(address, mode)),
+          );
+        }
       } catch (err) {
-        console.error("Error al consultar Photon:", err);
-        setSuggestions([]);
-        setError("No se pudieron buscar las ubicaciones.");
+        if (err.name !== "AbortError") {
+          console.error("Error al consultar Photon:", err);
+          setSuggestions([]);
+          setError("No se pudieron buscar las ubicaciones.");
+        }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }, 400);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [query, isSelected, mode]);
 
   const handleInputChange = (event) => {

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -37,9 +38,7 @@ const initialFormData = {
   location: null,
   radius: 20,
   availability: initialAvailability,
-  pricingType: "range",
-  priceMin: "",
-  priceMax: "",
+  costoVisita: 0,
 };
 
 const ProviderServiceEdit = () => {
@@ -83,13 +82,10 @@ const ProviderServiceEdit = () => {
         const response = await getMyServiceById(id);
         const service = response.service;
 
-        const categoryResponse = await getCategoriesByType(service.typeId);
-
-        setCategories(categoryResponse.categories);
-
         const availability = initialAvailability.map((item) => {
           const savedItem = service.availability?.find(
-            (saved) => saved.day === item.day,
+            (saved) =>
+              saved.day.toLowerCase() === item.day.toLowerCase(),
           );
 
           return savedItem
@@ -107,9 +103,10 @@ const ProviderServiceEdit = () => {
           typeServiceId: String(service.typeId),
           categoryId: String(service.categoryId),
           name: service.name,
-          description: service.description,
+          description: service.description || "",
           location: service.location,
           availability,
+          costoVisita: Number(service.costoVisita),
         });
       } catch (error) {
         console.error("Error al cargar el servicio:", error);
@@ -125,7 +122,10 @@ const ProviderServiceEdit = () => {
   }, [id]);
 
   useEffect(() => {
-    if (!formData.typeServiceId) return;
+    if (!formData.typeServiceId) {
+      setCategories([]);
+      return;
+    }
 
     const loadCategories = async () => {
       try {
@@ -169,10 +169,29 @@ const ProviderServiceEdit = () => {
     event.preventDefault();
     setError("");
 
-    const { name, description, categoryId, location, availability } = formData;
+    const {
+      name,
+      description,
+      categoryId,
+      location,
+      availability,
+      costoVisita,
+    } = formData;
 
     if (!name.trim() || !description.trim() || !categoryId) {
       setError("Completá todos los campos obligatorios.");
+      return;
+    }
+
+    const numericCost = Number(costoVisita);
+
+    if (
+      costoVisita === "" ||
+      !Number.isFinite(numericCost) ||
+      numericCost < 0 ||
+      numericCost > 99999999.99
+    ) {
+      setError("Ingresá un precio de visita o presupuesto válido.");
       return;
     }
 
@@ -180,10 +199,11 @@ const ProviderServiceEdit = () => {
       !location ||
       !location.locality ||
       !location.province ||
+      location.country !== "Argentina" ||
       !Number.isFinite(Number(location.latitude)) ||
       !Number.isFinite(Number(location.longitude))
     ) {
-      setError("Seleccioná una ubicación válida.");
+      setError("Seleccioná una ubicación válida de Argentina.");
       return;
     }
 
@@ -210,6 +230,7 @@ const ProviderServiceEdit = () => {
         categoryId: Number(categoryId),
         location,
         availability: selectedAvailability,
+        costoVisita: numericCost,
       });
 
       navigate(`/app/prestador/mis-servicios/${id}`);

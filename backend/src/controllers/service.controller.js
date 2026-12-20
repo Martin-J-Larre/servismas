@@ -1,3 +1,4 @@
+
 import {
   createService,
   getServiceTypes,
@@ -8,115 +9,143 @@ import {
   updateService,
 } from "../models/service.model.js";
 
-const validDays = [
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-  "Domingo",
-];
+const validDays = new Set([
+  "lunes",
+  "martes",
+  "miércoles",
+  "jueves",
+  "viernes",
+  "sábado",
+  "domingo",
+]);
 
-const isValidTime = (time) => {
-  return typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+const normalizeDay = (day) =>
+  typeof day === "string"
+    ? day.trim().toLocaleLowerCase("es")
+    : "";
+
+const isValidTime = (time) =>
+  typeof time === "string" &&
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+const validateServicePayload = ({
+  name,
+  description,
+  categoryId,
+  costoVisita,
+  location,
+  availability,
+}) => {
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    name.trim().length > 100
+  ) {
+    return "El nombre es obligatorio y no puede superar los 100 caracteres.";
+  }
+
+  if (
+    typeof description !== "string" ||
+    !description.trim()
+  ) {
+    return "La descripción del servicio es obligatoria.";
+  }
+
+  if (
+    !Number.isInteger(Number(categoryId)) ||
+    Number(categoryId) <= 0
+  ) {
+    return "La categoría seleccionada no es válida.";
+  }
+
+  const price = Number(costoVisita);
+
+  if (
+    costoVisita === undefined ||
+    costoVisita === null ||
+    costoVisita === "" ||
+    !Number.isFinite(price) ||
+    price < 0 ||
+    price > 99999999.99 ||
+    !/^\d{1,8}(\.\d{1,2})?$/.test(String(costoVisita))
+  ) {
+    return "El precio de visita o presupuesto debe ser un importe válido igual o mayor que cero.";
+  }
+
+  if (
+    !location ||
+    typeof location !== "object" ||
+    Array.isArray(location) ||
+    typeof location.locality !== "string" ||
+    !location.locality.trim() ||
+    typeof location.province !== "string" ||
+    !location.province.trim() ||
+    location.country !== "Argentina" ||
+    !Number.isFinite(Number(location.latitude)) ||
+    !Number.isFinite(Number(location.longitude)) ||
+    Number(location.latitude) < -90 ||
+    Number(location.latitude) > 90 ||
+    Number(location.longitude) < -180 ||
+    Number(location.longitude) > 180
+  ) {
+    return "Seleccioná una ubicación válida de Argentina.";
+  }
+
+  if (
+    !Array.isArray(availability) ||
+    availability.length === 0
+  ) {
+    return "Debe seleccionar al menos un día disponible.";
+  }
+
+  const normalizedDays = availability.map(({ day }) =>
+    normalizeDay(day),
+  );
+
+  const invalidAvailability = availability.some(
+    ({ day, start, end }) =>
+      !validDays.has(normalizeDay(day)) ||
+      !isValidTime(start) ||
+      !isValidTime(end) ||
+      start >= end,
+  );
+
+  if (
+    invalidAvailability ||
+    new Set(normalizedDays).size !== normalizedDays.length
+  ) {
+    return "Los días y horarios de disponibilidad no son válidos.";
+  }
+
+  return null;
 };
+
+const normalizeAvailability = (availability) =>
+  availability.map((item) => ({
+    ...item,
+    day: normalizeDay(item.day),
+  }));
 
 export const publishService = async (req, res) => {
   try {
-    const { name, description, categoryId, location, availability } = req.body;
+    const payload = req.body;
 
-    // Validar campos obligatorios
-    if (
-      typeof name !== "string" ||
-      !name.trim() ||
-      typeof description !== "string" ||
-      !description.trim() ||
-      categoryId === undefined ||
-      !location ||
-      !availability
-    ) {
+    const validationError = validateServicePayload(payload);
+
+    if (validationError) {
       return res.status(400).json({
-        message: "Todos los campos obligatorios deben estar completos.",
+        message: validationError,
       });
     }
 
-    // Validar nombre
-    if (name.trim().length > 100) {
-      return res.status(400).json({
-        message: "El nombre no puede superar los 100 caracteres.",
-      });
-    }
-
-    // Validar categoría
-    const parsedCategoryId = Number(categoryId);
-
-    if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
-      return res.status(400).json({
-        message: "La categoría seleccionada no es válida.",
-      });
-    }
-
-    // Validar ubicación
-    if (
-      typeof location !== "object" ||
-      Array.isArray(location) ||
-      location === null ||
-      typeof location.locality !== "string" ||
-      !location.locality.trim() ||
-      typeof location.province !== "string" ||
-      !location.province.trim() ||
-      location.country !== "Argentina" ||
-      !Number.isFinite(location.latitude) ||
-      !Number.isFinite(location.longitude) ||
-      (location.street !== null &&
-        location.street !== undefined &&
-        typeof location.street !== "string") ||
-      (location.houseNumber !== null &&
-        location.houseNumber !== undefined &&
-        typeof location.houseNumber !== "string")
-    ) {
-      return res.status(400).json({
-        message: "La ubicación seleccionada no es válida.",
-      });
-    }
-
-    // Validar disponibilidad
-    if (!Array.isArray(availability) || availability.length === 0) {
-      return res.status(400).json({
-        message: "Debe seleccionar al menos un día disponible.",
-      });
-    }
-
-    const receivedDays = availability.map(({ day }) => day);
-
-    const hasInvalidDays = availability.some(
-      ({ day, start, end }) =>
-        !validDays.includes(day) ||
-        !isValidTime(start) ||
-        !isValidTime(end) ||
-        start >= end,
-    );
-
-    const hasDuplicateDays = new Set(receivedDays).size !== receivedDays.length;
-
-    if (hasInvalidDays || hasDuplicateDays) {
-      return res.status(400).json({
-        message: "Los días y horarios de disponibilidad no son válidos.",
-      });
-    }
-
-    // Obtener el prestador autenticado
-    const providerId = req.user.id;
-
-    // Crear servicio
     const service = await createService({
-      name: name.trim(),
-      description: description.trim(),
-      categoryId: parsedCategoryId,
-      location,
-      availability,
-      providerId,
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+      categoryId: Number(payload.categoryId),
+      costoVisita: Number(payload.costoVisita),
+      location: payload.location,
+      availability: normalizeAvailability(payload.availability),
+      providerId: req.user.id,
     });
 
     return res.status(201).json({
@@ -132,14 +161,11 @@ export const publishService = async (req, res) => {
   }
 };
 
-// Obtener todos los tipos de servicio
 export const getServiceTypesController = async (req, res) => {
   try {
     const types = await getServiceTypes();
 
-    return res.status(200).json({
-      types,
-    });
+    return res.status(200).json({ types });
   } catch (error) {
     console.error("Error al obtener los tipos de servicio:", error);
 
@@ -149,7 +175,6 @@ export const getServiceTypesController = async (req, res) => {
   }
 };
 
-// Obtener categorías según el tipo de servicio
 export const getCategoriesByTypeController = async (req, res) => {
   try {
     const typeId = Number(req.query.typeId);
@@ -162,9 +187,7 @@ export const getCategoriesByTypeController = async (req, res) => {
 
     const categories = await getCategoriesByType(typeId);
 
-    return res.status(200).json({
-      categories,
-    });
+    return res.status(200).json({ categories });
   } catch (error) {
     console.error("Error al obtener las categorías:", error);
 
@@ -174,18 +197,16 @@ export const getCategoriesByTypeController = async (req, res) => {
   }
 };
 
-// Obtener los servicios publicados por el prestador autenticado
 export const getMyServices = async (req, res) => {
   try {
-    const providerId = req.user.id;
+    const services = await getServicesByProvider(req.user.id);
 
-    const services = await getServicesByProvider(providerId);
-
-    return res.status(200).json({
-      services,
-    });
+    return res.status(200).json({ services });
   } catch (error) {
-    console.error("Error al obtener los servicios del prestador:", error);
+    console.error(
+      "Error al obtener los servicios del prestador:",
+      error,
+    );
 
     return res.status(500).json({
       message: "No se pudieron obtener los servicios publicados.",
@@ -193,11 +214,9 @@ export const getMyServices = async (req, res) => {
   }
 };
 
-// Obtener un servicio publicado por ID
 export const getMyServiceById = async (req, res) => {
   try {
     const serviceId = Number(req.params.id);
-    const providerId = req.user.id;
 
     if (!Number.isInteger(serviceId) || serviceId <= 0) {
       return res.status(400).json({
@@ -205,7 +224,10 @@ export const getMyServiceById = async (req, res) => {
       });
     }
 
-    const service = await getServiceById(serviceId, providerId);
+    const service = await getServiceById(
+      serviceId,
+      req.user.id,
+    );
 
     if (!service) {
       return res.status(404).json({
@@ -213,9 +235,7 @@ export const getMyServiceById = async (req, res) => {
       });
     }
 
-    return res.status(200).json({
-      service,
-    });
+    return res.status(200).json({ service });
   } catch (error) {
     console.error("Error al obtener el servicio:", error);
 
@@ -236,14 +256,12 @@ export const searchServicesController = async (req, res) => {
     const locality = req.query.locality?.trim() || null;
     const date = req.query.date || null;
 
-    // Validar tipo de servicio
     if (!Number.isInteger(typeId) || typeId <= 0) {
       return res.status(400).json({
         message: "El tipo de servicio seleccionado no es válido.",
       });
     }
 
-    // Validar categoría, si fue proporcionada
     if (
       categoryId !== null &&
       (!Number.isInteger(categoryId) || categoryId <= 0)
@@ -253,7 +271,6 @@ export const searchServicesController = async (req, res) => {
       });
     }
 
-    // Validar formato y existencia de la fecha
     if (date) {
       const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -265,14 +282,15 @@ export const searchServicesController = async (req, res) => {
 
       const [year, month, day] = date.split("-").map(Number);
 
-      const selectedDate = new Date(Date.UTC(year, month - 1, day));
+      const parsedDate = new Date(
+        Date.UTC(year, month - 1, day),
+      );
 
-      const isValidDate =
-        selectedDate.getUTCFullYear() === year &&
-        selectedDate.getUTCMonth() === month - 1 &&
-        selectedDate.getUTCDate() === day;
-
-      if (!isValidDate) {
+      if (
+        parsedDate.getUTCFullYear() !== year ||
+        parsedDate.getUTCMonth() !== month - 1 ||
+        parsedDate.getUTCDate() !== day
+      ) {
         return res.status(400).json({
           message: "La fecha seleccionada no es válida.",
         });
@@ -296,12 +314,9 @@ export const searchServicesController = async (req, res) => {
   }
 };
 
-
- // Actualizar un servicio publicado
 export const updateMyService = async (req, res) => {
   try {
     const serviceId = Number(req.params.id);
-    const providerId = req.user.id;
 
     if (!Number.isInteger(serviceId) || serviceId <= 0) {
       return res.status(400).json({
@@ -309,61 +324,25 @@ export const updateMyService = async (req, res) => {
       });
     }
 
-    const {
-      name,
-      description,
-      categoryId,
-      location,
-      availability,
-    } = req.body;
+    const payload = req.body;
 
-    if (
-      !name?.trim() ||
-      !description?.trim() ||
-      !Number.isInteger(Number(categoryId)) ||
-      Number(categoryId) <= 0
-    ) {
-      return res.status(400).json({
-        message: "Completá correctamente los datos del servicio.",
-      });
-    }
+    const validationError = validateServicePayload(payload);
 
-    if (
-      !location ||
-      !location.locality ||
-      !location.province ||
-      !Number.isFinite(Number(location.latitude)) ||
-      !Number.isFinite(Number(location.longitude))
-    ) {
+    if (validationError) {
       return res.status(400).json({
-        message: "Seleccioná una ubicación válida.",
-      });
-    }
-
-    if (
-      !Array.isArray(availability) ||
-      availability.length === 0 ||
-      availability.some(
-        (item) =>
-          !item.day ||
-          !item.start ||
-          !item.end ||
-          item.start >= item.end,
-      )
-    ) {
-      return res.status(400).json({
-        message: "Completá correctamente los horarios de disponibilidad.",
+        message: validationError,
       });
     }
 
     const service = await updateService({
       serviceId,
-      providerId,
-      name: name.trim(),
-      description: description.trim(),
-      categoryId: Number(categoryId),
-      location,
-      availability,
+      providerId: req.user.id,
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+      categoryId: Number(payload.categoryId),
+      costoVisita: Number(payload.costoVisita),
+      location: payload.location,
+      availability: normalizeAvailability(payload.availability),
     });
 
     if (!service) {

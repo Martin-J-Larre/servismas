@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -33,9 +34,7 @@ const initialFormData = {
     { day: "Sábado", enabled: false, start: "", end: "" },
     { day: "Domingo", enabled: false, start: "", end: "" },
   ],
-  pricingType: "range",
-  priceMin: "15000",
-  priceMax: "25000",
+  costoVisita: 0,
 };
 
 const PublishService = () => {
@@ -127,6 +126,7 @@ const PublishService = () => {
       categoryId,
       location,
       availability,
+      costoVisita,
     } = formData;
 
     if (!name.trim() || !description.trim() || !typeServiceId || !categoryId) {
@@ -135,13 +135,24 @@ const PublishService = () => {
     }
 
     if (
+      costoVisita === "" ||
+      !Number.isFinite(Number(costoVisita)) ||
+      Number(costoVisita) < 0 ||
+      Number(costoVisita) > 99999999.99
+    ) {
+      setPublishError("Ingresá un precio de visita o presupuesto válido.");
+      return;
+    }
+
+    if (
       !location ||
       !location.locality ||
       !location.province ||
-      !Number.isFinite(location.latitude) ||
-      !Number.isFinite(location.longitude)
+      location.country !== "Argentina" ||
+      !Number.isFinite(Number(location.latitude)) ||
+      !Number.isFinite(Number(location.longitude))
     ) {
-      setPublishError("Seleccioná una localidad válida de las sugerencias.");
+      setPublishError("Seleccioná una ubicación válida de las sugerencias.");
       return;
     }
 
@@ -151,9 +162,16 @@ const PublishService = () => {
 
     if (
       selectedAvailability.length === 0 ||
-      selectedAvailability.some((item) => !item.start || !item.end)
+      selectedAvailability.some(
+        (item) =>
+          !item.start ||
+          !item.end ||
+          item.start >= item.end,
+      )
     ) {
-      setPublishError("Completá los horarios de los días seleccionados.");
+      setPublishError(
+        "Completá correctamente los horarios de los días seleccionados.",
+      );
       return;
     }
 
@@ -161,6 +179,7 @@ const PublishService = () => {
       name: name.trim(),
       description: description.trim(),
       categoryId: Number(categoryId),
+      costoVisita: Number(costoVisita),
       location,
       availability: selectedAvailability,
     };

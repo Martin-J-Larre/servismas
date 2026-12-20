@@ -1,6 +1,24 @@
 const PHOTON_API_URL = "https://photon.komoot.io/api/";
 
-export const searchAddresses = async (query) => {
+const normalizeCountry = (country) =>
+  country
+    ?.normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const isArgentina = (properties) => {
+  const countryCode = properties.countrycode?.toUpperCase();
+  const countryName = normalizeCountry(properties.country);
+
+  if (countryCode) {
+    return countryCode === "AR";
+  }
+
+  return countryName === "argentina";
+};
+
+export const searchAddresses = async (query, options = {}) => {
   const searchTerm = query.trim();
 
   if (searchTerm.length < 3) {
@@ -13,7 +31,9 @@ export const searchAddresses = async (query) => {
     countrycode: "AR",
   });
 
-  const response = await fetch(`${PHOTON_API_URL}?${params}`);
+  const response = await fetch(`${PHOTON_API_URL}?${params}`, {
+    signal: options.signal,
+  });
 
   if (!response.ok) {
     const errorDetails = await response.text();
@@ -26,6 +46,7 @@ export const searchAddresses = async (query) => {
   const data = await response.json();
 
   return data.features
+    .filter((feature) => isArgentina(feature.properties))
     .map((feature) => {
       const properties = feature.properties;
       const [longitude, latitude] = feature.geometry.coordinates;
