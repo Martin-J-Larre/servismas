@@ -1,3 +1,5 @@
+import { processServiceImages } from "../services/image.service.js";
+import { uploadImage, deleteImage } from "../services/storage.service.js";
 
 import {
   createService,
@@ -20,13 +22,10 @@ const validDays = new Set([
 ]);
 
 const normalizeDay = (day) =>
-  typeof day === "string"
-    ? day.trim().toLocaleLowerCase("es")
-    : "";
+  typeof day === "string" ? day.trim().toLocaleLowerCase("es") : "";
 
 const isValidTime = (time) =>
-  typeof time === "string" &&
-  /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+  typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 
 const validateServicePayload = ({
   name,
@@ -36,25 +35,15 @@ const validateServicePayload = ({
   location,
   availability,
 }) => {
-  if (
-    typeof name !== "string" ||
-    !name.trim() ||
-    name.trim().length > 100
-  ) {
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 100) {
     return "El nombre es obligatorio y no puede superar los 100 caracteres.";
   }
 
-  if (
-    typeof description !== "string" ||
-    !description.trim()
-  ) {
+  if (typeof description !== "string" || !description.trim()) {
     return "La descripción del servicio es obligatoria.";
   }
 
-  if (
-    !Number.isInteger(Number(categoryId)) ||
-    Number(categoryId) <= 0
-  ) {
+  if (!Number.isInteger(Number(categoryId)) || Number(categoryId) <= 0) {
     return "La categoría seleccionada no es válida.";
   }
 
@@ -91,16 +80,11 @@ const validateServicePayload = ({
     return "Seleccioná una ubicación válida de Argentina.";
   }
 
-  if (
-    !Array.isArray(availability) ||
-    availability.length === 0
-  ) {
+  if (!Array.isArray(availability) || availability.length === 0) {
     return "Debe seleccionar al menos un día disponible.";
   }
 
-  const normalizedDays = availability.map(({ day }) =>
-    normalizeDay(day),
-  );
+  const normalizedDays = availability.map(({ day }) => normalizeDay(day));
 
   const invalidAvailability = availability.some(
     ({ day, start, end }) =>
@@ -126,11 +110,59 @@ const normalizeAvailability = (availability) =>
     day: normalizeDay(item.day),
   }));
 
+// Identifica errores de validación generados por image.service.js.
+const isImageValidationError = (error) => {
+  const validationMessages = [
+    "Los archivos recibidos no son válidos.",
+    "Uno de los archivos recibidos no es válido.",
+    "Podés subir un máximo de 6 imágenes por servicio.",
+    "Cada imagen puede pesar como máximo 5 MB.",
+    "Formato no permitido.",
+    "Una de las imágenes no tiene dimensiones válidas.",
+    "La imagen supera las dimensiones máximas permitidas.",
+    "No se permiten imágenes animadas.",
+    "Una de las imágenes está dañada o no tiene un formato válido.",
+  ];
+
+  return validationMessages.some((message) =>
+    error.message?.startsWith(message),
+  );
+};
+
 export const publishService = async (req, res) => {
+  let processedImages = [];
+  const uploadedImageKeys = [];
+
   try {
     const payload = req.body;
 
-    const validationError = validateServicePayload(payload);
+    let location;
+    let availability;
+
+    // Convertir los campos complejos recibidos como multipart/form-data.
+    try {
+      location =
+        typeof payload.location === "string"
+          ? JSON.parse(payload.location)
+          : payload.location;
+
+      availability =
+        typeof payload.availability === "string"
+          ? JSON.parse(payload.availability)
+          : payload.availability;
+    } catch {
+      return res.status(400).json({
+        message: "La ubicación o disponibilidad tienen un formato inválido.",
+      });
+    }
+
+    const normalizedPayload = {
+      ...payload,
+      location,
+      availability,
+    };
+
+    const validationError = validateServicePayload(normalizedPayload);
 
     if (validationError) {
       return res.status(400).json({
@@ -138,14 +170,30 @@ export const publishService = async (req, res) => {
       });
     }
 
+    // Procesar y validar las imágenes.
+    processedImages = await processServiceImages(req.files || []);
+
+    // Subir imágenes a Railway Storage.
+    for (const image of processedImages) {
+      await uploadImage({
+        buffer: image.buffer,
+        objectKey: image.objectKey,
+        contentType: image.contentType,
+      });
+
+      uploadedImageKeys.push(image.objectKey);
+    }
+
+    // Crear el servicio y registrar las imágenes en MySQL.
     const service = await createService({
       name: payload.name.trim(),
       description: payload.description.trim(),
       categoryId: Number(payload.categoryId),
       costoVisita: Number(payload.costoVisita),
-      location: payload.location,
-      availability: normalizeAvailability(payload.availability),
+      location,
+      availability: normalizeAvailability(availability),
       providerId: req.user.id,
+      images: processedImages,
     });
 
     return res.status(201).json({
@@ -154,6 +202,29 @@ export const publishService = async (req, res) => {
     });
   } catch (error) {
     console.error("Error al publicar el servicio:", error);
+
+    // Eliminar las posibles imágenes subidas, incluso si alguna
+    // operación de Storage falló durante el proceso.
+    if (uploadedImageKeys.length > 0) {
+      const cleanupResults = await Promise.allSettled(
+        uploadedImageKeys.map((objectKey) => deleteImage(objectKey)),
+      );
+
+      cleanupResults.forEach((result) => {
+        if (result.status === "rejected") {
+          console.error(
+            "No se pudo eliminar una imagen de Storage:",
+            result.reason,
+          );
+        }
+      });
+    }
+
+    if (isImageValidationError(error)) {
+      return res.status(400).json({
+        message: error.message,
+      });
+    }
 
     return res.status(500).json({
       message: "Ocurrió un error al publicar el servicio.",
@@ -203,10 +274,7 @@ export const getMyServices = async (req, res) => {
 
     return res.status(200).json({ services });
   } catch (error) {
-    console.error(
-      "Error al obtener los servicios del prestador:",
-      error,
-    );
+    console.error("Error al obtener los servicios del prestador:", error);
 
     return res.status(500).json({
       message: "No se pudieron obtener los servicios publicados.",
@@ -224,10 +292,7 @@ export const getMyServiceById = async (req, res) => {
       });
     }
 
-    const service = await getServiceById(
-      serviceId,
-      req.user.id,
-    );
+    const service = await getServiceById(serviceId, req.user.id);
 
     if (!service) {
       return res.status(404).json({
@@ -282,9 +347,7 @@ export const searchServicesController = async (req, res) => {
 
       const [year, month, day] = date.split("-").map(Number);
 
-      const parsedDate = new Date(
-        Date.UTC(year, month - 1, day),
-      );
+      const parsedDate = new Date(Date.UTC(year, month - 1, day));
 
       if (
         parsedDate.getUTCFullYear() !== year ||

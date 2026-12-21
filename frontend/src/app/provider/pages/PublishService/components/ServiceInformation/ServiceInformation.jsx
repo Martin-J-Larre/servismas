@@ -1,9 +1,13 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Camera, FileText, Plus, X } from "lucide-react";
 
 import styles from "./ServiceInformation.module.css";
 
 const MAX_IMAGES = 6;
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const ServiceInformation = ({
   formData,
@@ -16,32 +20,58 @@ const ServiceInformation = ({
 }) => {
   const fileInputRef = useRef(null);
 
+  const [imageError, setImageError] = useState("");
+
   const handleImageSelection = (event) => {
     const selectedFiles = Array.from(event.target.files || []);
     const remainingSlots = MAX_IMAGES - formData.images.length;
 
     if (remainingSlots <= 0) {
+      setImageError("Alcanzaste el máximo de 6 imágenes por servicio.");
       event.target.value = "";
       return;
     }
 
-    const validFiles = selectedFiles
-      .filter((file) => file.type.startsWith("image/"))
-      .slice(0, remainingSlots);
+    const validFiles = [];
+    const errors = [];
+
+    selectedFiles.forEach((file) => {
+      if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+        errors.push(`${file.name}: formato no permitido.`);
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        errors.push(`${file.name}: supera el máximo de 5 MB.`);
+        return;
+      }
+
+      if (validFiles.length >= remainingSlots) {
+        errors.push(`${file.name}: alcanzaste el máximo de 6 imágenes.`);
+        return;
+      }
+
+      validFiles.push(file);
+    });
 
     const newImages = validFiles.map((file) => ({
-      id: `${file.name}-${file.lastModified}-${Math.random()}`,
+      id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
       file,
       preview: URL.createObjectURL(file),
       name: file.name,
     }));
 
-    onChange("images", [...formData.images, ...newImages]);
+    if (newImages.length > 0) {
+      onChange("images", [...formData.images, ...newImages]);
+    }
+
+    setImageError(errors.join(" "));
 
     event.target.value = "";
   };
 
   const handleRemoveImage = (imageId) => {
+    setImageError("");
     const imageToRemove = formData.images.find((image) => image.id === imageId);
 
     if (imageToRemove?.preview) {
@@ -225,11 +255,17 @@ const ServiceInformation = ({
             )}
           </div>
 
+          {imageError && (
+            <p role="alert" className={styles.hint}>
+              {imageError}
+            </p>
+          )}
+
           <input
             ref={fileInputRef}
             className={styles.fileInput}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             onChange={handleImageSelection}
             aria-label="Seleccionar imágenes del servicio"

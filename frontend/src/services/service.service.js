@@ -28,11 +28,26 @@ export const updateMyService = async (serviceId, serviceData) => {
   });
 };
 
-// Publicar un servicio
+// Publicar un servicio con imágenes
 export const publishService = async (serviceData) => {
+  const formData = new FormData();
+
+  formData.append("name", serviceData.name);
+  formData.append("description", serviceData.description);
+  formData.append("categoryId", serviceData.categoryId);
+  formData.append("costoVisita", serviceData.costoVisita);
+
+  formData.append("location", JSON.stringify(serviceData.location));
+
+  formData.append("availability", JSON.stringify(serviceData.availability));
+
+  (serviceData.images || []).forEach((image) => {
+    formData.append("images", image.file);
+  });
+
   return apiRequest("/services", {
     method: "POST",
-    body: JSON.stringify(serviceData),
+    body: formData,
   });
 };
 

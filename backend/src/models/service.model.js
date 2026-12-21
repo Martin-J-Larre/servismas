@@ -1,16 +1,13 @@
-
 import pool from "../config/database.js";
 
 const normalizeDay = (day) => String(day).trim().toLocaleLowerCase("es");
 
 const formatLocation = (location) => {
-  const street = typeof location.street === "string"
-    ? location.street.trim()
-    : "";
+  const street =
+    typeof location.street === "string" ? location.street.trim() : "";
 
-  const houseNumber = typeof location.houseNumber === "string"
-    ? location.houseNumber.trim()
-    : "";
+  const houseNumber =
+    typeof location.houseNumber === "string" ? location.houseNumber.trim() : "";
 
   return (
     [street, houseNumber].filter(Boolean).join(" ") ||
@@ -66,6 +63,7 @@ export const createService = async ({
   location,
   availability,
   providerId,
+  images = [],
 }) => {
   const connection = await pool.getConnection();
 
@@ -127,6 +125,28 @@ export const createService = async ({
         )
         VALUES ?`,
         [values],
+      );
+    }
+
+    if (images.length) {
+      const imageValues = images.map((image, index) => [
+        serviceResult.insertId,
+        image.objectKey,
+        image.contentType,
+        image.size,
+        index + 1,
+      ]);
+
+      await connection.query(
+        `INSERT INTO imagen_servicio (
+          id_servicio,
+          object_key,
+          tipo_contenido,
+          tamano_bytes,
+          orden
+        )
+        VALUES ?`,
+        [imageValues],
       );
     }
 
@@ -207,7 +227,7 @@ export const getServicesByProvider = async (providerId) => {
     costoVisita: Number(service.costoVisita),
     location: mapLocation(service),
     availability: availability
-      .filter((item) => item.serviceId === service.id)
+      .filter((item) => Number(item.serviceId) === Number(service.id))
       .map(({ day, start, end }) => ({
         day,
         start,
@@ -392,14 +412,7 @@ export const updateService = async ({
          costo_visita = ?
        WHERE id_servicio = ?
          AND id_usuario_prestador = ?`,
-      [
-        name,
-        description,
-        categoryId,
-        costoVisita,
-        serviceId,
-        providerId,
-      ],
+      [name, description, categoryId, costoVisita, serviceId, providerId],
     );
 
     await connection.execute(

@@ -127,6 +127,7 @@ const PublishService = () => {
       location,
       availability,
       costoVisita,
+      images,
     } = formData;
 
     if (!name.trim() || !description.trim() || !typeServiceId || !categoryId) {
@@ -182,6 +183,7 @@ const PublishService = () => {
       costoVisita: Number(costoVisita),
       location,
       availability: selectedAvailability,
+      images,
     };
 
     try {
