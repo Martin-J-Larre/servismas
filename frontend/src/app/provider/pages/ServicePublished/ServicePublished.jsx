@@ -1,8 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Check, ArrowRight} from "lucide-react";
+import { Check, ArrowRight } from "lucide-react";
 
 import AppHeader from "../../../components/AppHeader/AppHeader";
-
 import styles from "./ServicePublished.module.css";
 
 const ServicePublished = () => {
@@ -10,10 +9,6 @@ const ServicePublished = () => {
   const location = useLocation();
 
   const serviceName = location.state?.serviceName || "Tu servicio";
-
-  const handleViewServices = () => {
-    navigate("/app/prestador/servicios");
-  };
 
   const handleGoToDashboard = () => {
     navigate("/app/prestador/panel");
@@ -44,14 +39,6 @@ const ServicePublished = () => {
           </span>
 
           <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={handleViewServices}
-            >
-              Mis servicios
-            </button>
-
             <button
               type="button"
               className={styles.primaryButton}
