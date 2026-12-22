@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import { getImageUrl } from "../services/storage.service.js";
 
 const normalizeDay = (day) => String(day).trim().toLocaleLowerCase("es");
 
@@ -53,6 +54,37 @@ const getAvailabilityByServiceIds = async (serviceIds, executor = pool) => {
   );
 
   return rows;
+};
+
+const getImagesByServiceIds = async (serviceIds, executor = pool) => {
+  if (!serviceIds.length) return [];
+
+  const placeholders = serviceIds.map(() => "?").join(", ");
+
+  const [rows] = await executor.execute(
+    `SELECT
+       id_imagen AS id,
+       id_servicio AS serviceId,
+       object_key AS objectKey,
+       tipo_contenido AS contentType,
+       tamano_bytes AS size,
+       orden
+     FROM imagen_servicio
+     WHERE id_servicio IN (${placeholders})
+     ORDER BY id_servicio, orden`,
+    serviceIds,
+  );
+
+  return Promise.all(
+    rows.map(async (image) => ({
+      id: image.id,
+      serviceId: image.serviceId,
+      url: await getImageUrl(image.objectKey),
+      contentType: image.contentType,
+      size: image.size,
+      order: image.orden,
+    })),
+  );
 };
 
 export const createService = async ({
@@ -222,16 +254,29 @@ export const getServicesByProvider = async (providerId) => {
     services.map(({ id }) => id),
   );
 
+  const images = await getImagesByServiceIds(services.map(({ id }) => id));
+
   return services.map((service) => ({
     ...service,
     costoVisita: Number(service.costoVisita),
     location: mapLocation(service),
+
     availability: availability
       .filter((item) => Number(item.serviceId) === Number(service.id))
       .map(({ day, start, end }) => ({
         day,
         start,
         end,
+      })),
+
+    images: images
+      .filter((image) => Number(image.serviceId) === Number(service.id))
+      .map(({ id, url, contentType, size, order }) => ({
+        id,
+        url,
+        contentType,
+        size,
+        order,
       })),
   }));
 };
@@ -320,10 +365,22 @@ export const searchServices = async ({
 
   const [rows] = await pool.execute(query, params);
 
+  const images = await getImagesByServiceIds(rows.map(({ id }) => id));
+
   return rows.map((service) => ({
     ...service,
     costoVisita: Number(service.costoVisita),
     location: mapLocation(service),
+
+    images: images
+      .filter((image) => Number(image.serviceId) === Number(service.id))
+      .map(({ id, url, contentType, size, order }) => ({
+        id,
+        url,
+        contentType,
+        size,
+        order,
+      })),
   }));
 };
 
@@ -360,6 +417,8 @@ export const getServiceById = async (serviceId, providerId) => {
 
   const availability = await getAvailabilityByServiceIds([serviceId]);
 
+  const images = await getImagesByServiceIds([serviceId]);
+
   return {
     ...service,
     costoVisita: Number(service.costoVisita),
@@ -368,6 +427,13 @@ export const getServiceById = async (serviceId, providerId) => {
       day,
       start,
       end,
+    })),
+    images: images.map(({ id, url, contentType, size, order }) => ({
+      id,
+      url,
+      contentType,
+      size,
+      order,
     })),
   };
 };

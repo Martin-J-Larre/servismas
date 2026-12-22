@@ -9,6 +9,8 @@ import {
   ClipboardList,
   Pencil,
   Clock3,
+  Images,
+  X,
 } from "lucide-react";
 
 import AppHeader from "../../../components/AppHeader/AppHeader";
@@ -38,6 +40,7 @@ const ProviderServiceDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
 
+  const [selectedImage, setSelectedImage] = useState(null);
   const [service, setService] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -236,6 +239,37 @@ const ProviderServiceDetail = () => {
 
             <section className={styles.section}>
               <div className={styles.sectionHeading}>
+                <Images size={17} aria-hidden="true" />
+                <h2>Fotos del servicio</h2>
+              </div>
+
+              {service.images?.length ? (
+                <div className={styles.imageGallery}>
+                  {service.images.map((image, index) => (
+                    <button
+                      type="button"
+                      className={styles.imageButton}
+                      key={image.id}
+                      onClick={() => setSelectedImage(image)}
+                      aria-label={`Ampliar fotografía ${index + 1}`}
+                    >
+                      <img
+                        src={image.url}
+                        alt={`${service.name} - fotografía ${index + 1}`}
+                        className={styles.serviceImage}
+                      />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.emptyMessage}>
+                  Este servicio todavía no tiene fotografías.
+                </p>
+              )}
+            </section>
+
+            <section className={styles.section}>
+              <div className={styles.sectionHeading}>
                 <MapPin size={17} aria-hidden="true" />
                 <h2>Ubicación</h2>
               </div>
@@ -286,6 +320,28 @@ const ProviderServiceDetail = () => {
           </div>
         </article>
       </main>
+      {selectedImage && (
+        <div
+          className={styles.imageOverlay}
+          onClick={() => setSelectedImage(null)}
+        >
+          <button
+            type="button"
+            className={styles.closeImageButton}
+            onClick={() => setSelectedImage(null)}
+            aria-label="Cerrar imagen"
+          >
+            <X size={22} />
+          </button>
+
+          <img
+            src={selectedImage.url}
+            alt={service.name}
+            className={styles.expandedImage}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 };
