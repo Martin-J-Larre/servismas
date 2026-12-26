@@ -191,13 +191,8 @@ const SearchServices = () => {
   };
 
   // Navegar al perfil del prestador.
-  // Navegar al perfil del prestador.
-  const handleViewProfile = (service) => {
-    navigate(`/app/cliente/prestadores/${service.providerId}`, {
-      state: {
-        selectedServiceId: service.id,
-      },
-    });
+  const handleViewProfile = (provider) => {
+    navigate(`/app/cliente/prestadores/${provider.providerId}`);
   };
 
   // Limpiar los filtros laterales.
@@ -364,6 +359,27 @@ const SearchServices = () => {
   });
 
   // ==========================================
+  // AGRUPACIÓN POR PRESTADOR Y CATEGORÍA
+  // ==========================================
+
+  const groupedProviders = Object.values(
+    filteredServices.reduce((groups, service) => {
+      const groupKey = `${service.providerId}-${service.categoryId}`;
+
+      if (!groups[groupKey]) {
+        groups[groupKey] = {
+          ...service,
+          services: [],
+        };
+      }
+
+      groups[groupKey].services.push(service);
+
+      return groups;
+    }, {}),
+  );
+
+  // ==========================================
   // RENDERIZADO
   // ==========================================
 
@@ -436,10 +452,10 @@ const SearchServices = () => {
             <div className={styles.resultsContent}>
               <div className={styles.resultsToolbar}>
                 <p className={styles.resultsCount}>
-                  <strong>{filteredServices.length}</strong>{" "}
-                  {filteredServices.length === 1
-                    ? "servicio encontrado"
-                    : "servicios encontrados"}
+                  <strong>{groupedProviders.length}</strong>{" "}
+                  {groupedProviders.length === 1
+                    ? "prestador encontrado"
+                    : "prestadores encontrados"}
                 </p>
               </div>
 
@@ -447,12 +463,12 @@ const SearchServices = () => {
                 <p>Cargando servicios...</p>
               ) : servicesError ? (
                 <p role="alert">{servicesError}</p>
-              ) : filteredServices.length > 0 ? (
+              ) : groupedProviders.length > 0 ? (
                 <div className={styles.providersGrid}>
-                  {filteredServices.map((service) => (
+                  {groupedProviders.map((provider) => (
                     <ProviderCard
-                      key={service.id}
-                      service={service}
+                      key={`${provider.providerId}-${provider.categoryId}`}
+                      provider={provider}
                       onViewProfile={handleViewProfile}
                     />
                   ))}

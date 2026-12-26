@@ -1,8 +1,16 @@
-import { MapPin, House, Star, ArrowRight } from "lucide-react";
+
+import { MapPin, Star, ArrowRight } from "lucide-react";
 import styles from "./ProviderCard.module.css";
 
-const ProviderCard = ({ service, onViewProfile }) => {
-  const { firstName, lastName, location, category, description } = service;
+const ProviderCard = ({ provider, onViewProfile }) => {
+  const {
+    providerId,
+    firstName,
+    lastName,
+    location,
+    category,
+    services = [],
+  } = provider;
 
   // Datos estáticos de demostración.
   const rating = 4.8;
@@ -66,7 +74,15 @@ const ProviderCard = ({ service, onViewProfile }) => {
             </span>
           </div>
 
-          <p className={styles.description}>{description}</p>
+          <div className={styles.servicesList}>
+            <p className={styles.servicesTitle}>Servicios publicados</p>
+
+            <ul>
+              {services.map((service) => (
+                <li key={service.id}>{service.name}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -74,7 +90,7 @@ const ProviderCard = ({ service, onViewProfile }) => {
         <button
           type="button"
           className={styles.profileButton}
-          onClick={() => onViewProfile?.(service)}
+          onClick={() => onViewProfile?.(provider)}
         >
           Ver perfil
           <ArrowRight size={16} aria-hidden="true" />
