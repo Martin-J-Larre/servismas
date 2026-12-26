@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { getPublicProviderProfile } from "../../../../services/service.service";
@@ -20,14 +20,14 @@ import ProviderTrustCard from "./components/ProviderTrustCard/ProviderTrustCard"
 const ProviderProfile = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const selectedServiceId = location.state?.selectedServiceId;
 
   const [provider, setProvider] = useState(null);
+  const [selectedServiceId, setSelectedServiceId] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Obtener perfil público.
   useEffect(() => {
     let isActive = true;
 
@@ -39,13 +39,19 @@ const ProviderProfile = () => {
         const response = await getPublicProviderProfile(id);
 
         if (isActive) {
-          setProvider(response.provider ?? null);
+          const providerData = response.provider ?? null;
+
+          setProvider(providerData);
+
+          // Seleccionar automáticamente el primer servicio.
+          setSelectedServiceId(providerData?.services?.[0]?.id ?? null);
         }
       } catch (error) {
         console.error("Error al obtener el perfil del prestador:", error);
 
         if (isActive) {
           setError("No se pudo cargar el perfil del prestador.");
+          setProvider(null);
         }
       } finally {
         if (isActive) {
@@ -61,22 +67,21 @@ const ProviderProfile = () => {
     };
   }, [id]);
 
-  const services = useMemo(() => {
-    if (!provider?.services) return [];
+  // Servicios publicados.
+  const services = useMemo(() => provider?.services ?? [], [provider]);
 
-    const orderedServices = [...provider.services];
+  // Publicación seleccionada.
+  const selectedService = useMemo(
+    () =>
+      services.find(
+        (service) => String(service.id) === String(selectedServiceId),
+      ) ??
+      services[0] ??
+      null,
+    [services, selectedServiceId],
+  );
 
-    if (selectedServiceId) {
-      orderedServices.sort((a, b) => {
-        if (String(a.id) === String(selectedServiceId)) return -1;
-        if (String(b.id) === String(selectedServiceId)) return 1;
-        return 0;
-      });
-    }
-
-    return orderedServices;
-  }, [provider, selectedServiceId]);
-
+  // Datos del prestador.
   if (loading) {
     return (
       <>
@@ -118,19 +123,16 @@ const ProviderProfile = () => {
 
   const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`;
 
-  const selectedService =
-    services.find(
-      (service) => String(service.id) === String(selectedServiceId),
-    ) ?? services[0];
-
+  const specialty = selectedService?.name ?? "";
   const serviceType =
     selectedService?.serviceType ?? provider.serviceTypes?.[0]?.name ?? "";
 
   const category = selectedService?.category ?? "";
-  const specialty = selectedService?.name ?? "";
   const description = selectedService?.description ?? "";
   const serviceLocation = selectedService?.location ?? null;
   const availability = selectedService?.availability ?? [];
+  const visitCost = selectedService?.visitCost ?? null;
+  const images = selectedService?.images ?? [];
 
   // Rating estático hasta implementar las valoraciones reales.
   const rating = 4.8;
@@ -173,7 +175,11 @@ const ProviderProfile = () => {
                 serviceArea={serviceLocation}
               />
 
-              <ProviderServices services={services} />
+              <ProviderServices
+                services={services}
+                selectedServiceId={selectedService?.id}
+                onSelectService={setSelectedServiceId}
+              />
 
               <ProviderAvailability availability={availability} />
 
@@ -186,6 +192,8 @@ const ProviderProfile = () => {
                   serviceName={specialty}
                   category={category}
                   description={description}
+                  visitCost={visitCost}
+                  images={images}
                 />
 
                 <ProviderBookingCard
@@ -196,11 +204,12 @@ const ProviderProfile = () => {
                   rating={rating}
                   reviewCount={reviewCount}
                   onSelect={() =>
+                    selectedService &&
                     navigate(
                       `/app/cliente/solicitar-servicio/${provider.userId}`,
                       {
                         state: {
-                          selectedServiceId: selectedService?.id,
+                          selectedServiceId: selectedService.id,
                         },
                       },
                     )

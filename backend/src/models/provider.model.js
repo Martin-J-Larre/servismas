@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import { getImageUrl } from "../services/storage.service.js";
 
 export const getProviderById = async (userId) => {
   const [rows] = await pool.execute(
@@ -30,6 +31,7 @@ export const updateProviderProfile = async ({ userId, experience }) => {
 };
 
 // Obtiene el perfil público de un prestador y sus servicios publicados.
+
 export const getPublicProviderProfile = async (userId) => {
   // 1. Datos generales del prestador.
   const [providerRows] = await pool.execute(
@@ -52,12 +54,13 @@ export const getPublicProviderProfile = async (userId) => {
 
   const provider = providerRows[0];
 
-  // 2. Servicios publicados, categorías, tipos y ubicaciones.
+  // 2. Obtener servicios publicados.
   const [serviceRows] = await pool.execute(
     `SELECT
       s.id_servicio AS id,
       s.nombre AS name,
       s.descripcion AS description,
+      s.costo_visita AS visitCost,
       c.id_categoria AS categoryId,
       c.nombre AS category,
       ts.id_tipo_servicio AS typeId,
@@ -71,6 +74,7 @@ export const getPublicProviderProfile = async (userId) => {
      INNER JOIN area_geografica ag
        ON ag.id_area_geografica = s.id_area_geografica
      WHERE s.id_usuario_prestador = ?
+       AND s.estado_servicio = TRUE
      ORDER BY s.id_servicio`,
     [userId],
   );
@@ -83,10 +87,10 @@ export const getPublicProviderProfile = async (userId) => {
     };
   }
 
-  // 3. Obtener las disponibilidades de todos los servicios.
   const serviceIds = serviceRows.map((service) => service.id);
   const placeholders = serviceIds.map(() => "?").join(", ");
 
+  // 3. Obtener disponibilidad individual de cada servicio.
   const [availabilityRows] = await pool.execute(
     `SELECT
       id_servicio AS serviceId,
@@ -108,7 +112,6 @@ export const getPublicProviderProfile = async (userId) => {
     serviceIds,
   );
 
-  // 4. Agrupar disponibilidades por servicio.
   const availabilityByService = {};
 
   for (const availability of availabilityRows) {
@@ -123,7 +126,40 @@ export const getPublicProviderProfile = async (userId) => {
     });
   }
 
-  // 5. Procesar servicios y convertir la ubicación JSON.
+  // 4. Obtener imágenes de cada servicio.
+  const [imageRows] = await pool.execute(
+    `SELECT
+      id_imagen AS id,
+      id_servicio AS serviceId,
+      object_key AS objectKey,
+      tipo_contenido AS contentType,
+      tamano_bytes AS size,
+      orden
+     FROM imagen_servicio
+     WHERE id_servicio IN (${placeholders})
+     ORDER BY id_servicio, orden`,
+    serviceIds,
+  );
+
+  const imagesByService = {};
+
+  for (const image of imageRows) {
+    if (!imagesByService[image.serviceId]) {
+      imagesByService[image.serviceId] = [];
+    }
+
+    const url = await getImageUrl(image.objectKey);
+
+    imagesByService[image.serviceId].push({
+      id: image.id,
+      url,
+      contentType: image.contentType,
+      size: image.size,
+      order: image.orden,
+    });
+  }
+
+  // 5. Procesar servicios y ubicaciones.
   const services = serviceRows.map((service) => {
     let location = service.location;
 
@@ -139,10 +175,11 @@ export const getPublicProviderProfile = async (userId) => {
       ...service,
       location,
       availability: availabilityByService[service.id] || [],
+      images: imagesByService[service.id] || [],
     };
   });
 
-  // 6. Obtener los tipos de servicio sin duplicados.
+  // 6. Obtener tipos de servicio sin duplicados.
   const serviceTypes = [
     ...new Map(
       services.map((service) => [

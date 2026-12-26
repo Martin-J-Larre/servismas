@@ -20,14 +20,39 @@
 }
 
 .serviceItem {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
+  width: 100%;
   padding: 16px;
   border: 1px solid #e7eee9;
   border-radius: 10px;
   background-color: #ffffff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.serviceItem:hover {
+  border-color: #9acfb1;
+  background-color: #fbfefc;
+}
+
+.serviceItem:focus-visible {
+  outline: 3px solid #9dd9b2;
+  outline-offset: 3px;
+}
+
+.selected {
+  border-color: #168d60;
+  background-color: #f0faf4;
+  box-shadow: 0 0 0 1px #168d60;
 }
 
 .icon {
@@ -44,6 +69,7 @@
 
 .content {
   min-width: 0;
+  flex: 1;
 }
 
 .content h3 {
@@ -59,6 +85,16 @@
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
+}
+
+.selectionIndicator {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: #168d60;
 }
 
 .emptyMessage {
