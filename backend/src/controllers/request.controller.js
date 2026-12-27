@@ -11,16 +11,10 @@ import {
 // Registrar una solicitud de servicio
 export const createRequestController = async (req, res) => {
   try {
-    const { description, address, date, providerId, serviceId } = req.body;
+    const { description, address, providerId, serviceId } = req.body;
 
     // Validar los campos obligatorios
-    if (
-      !description?.trim() ||
-      !address?.trim() ||
-      !date ||
-      !providerId ||
-      !serviceId
-    ) {
+    if (!description?.trim() || !address?.trim() || !providerId || !serviceId) {
       return res.status(400).json({
         message: "Todos los campos son obligatorios.",
       });
@@ -41,17 +35,9 @@ export const createRequestController = async (req, res) => {
       });
     }
 
-    // Validar el formato de la fecha
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({
-        message: "La fecha debe tener un formato válido.",
-      });
-    }
-
     const request = await createRequest({
       description: description.trim(),
       address: address.trim(),
-      date,
       clientId: req.user.id,
       providerId: parsedProviderId,
       serviceId: parsedServiceId,

@@ -1,10 +1,10 @@
 import pool from "../config/database.js";
 
 // Crear una solicitud de servicio
+
 export const createRequest = async ({
   description,
   address,
-  date,
   clientId,
   providerId,
   serviceId,
@@ -14,36 +14,80 @@ export const createRequest = async ({
   try {
     await connection.beginTransaction();
 
-    // Verificar que el servicio exista y pertenezca al prestador
+    // 1. Verificar el servicio y recuperar sus datos originales
     const [services] = await connection.execute(
-      `SELECT id_servicio
-       FROM servicio
-       WHERE id_servicio = ?
-       AND id_usuario_prestador = ?`,
+      `SELECT
+        s.id_servicio,
+        s.id_usuario_prestador,
+        s.id_categoria,
+        s.nombre,
+        s.descripcion,
+        s.costo_visita,
+        s.estado_servicio,
+
+        CONCAT(
+          ag.ubicacion, ', ',
+          ag.localidad, ', ',
+          ag.provincia
+        ) AS ubicacion_snapshot
+
+      FROM servicio s
+
+      INNER JOIN area_geografica ag
+        ON s.id_area_geografica = ag.id_area_geografica
+
+      WHERE s.id_servicio = ?
+        AND s.id_usuario_prestador = ?
+        AND s.estado_servicio = 1`,
       [serviceId, providerId],
     );
 
     if (services.length === 0) {
       throw new Error(
-        "El servicio seleccionado no pertenece al prestador indicado.",
+        "El servicio no existe, no pertenece al prestador o está inactivo.",
       );
     }
 
-    // Registrar la solicitud
+    const service = services[0];
+
+    // 2. Conservar la descripción original del servicio publicado
+    const serviceDescription = service.descripcion?.trim() || service.nombre;
+
+    // 3. Registrar la solicitud y la descripción del cliente
     const [result] = await connection.execute(
       `INSERT INTO solicitud (
-        informacion_servicio,
         direccion,
         fecha_realizacion,
+        hora_inicio,
+        hora_fin,
         estado,
-        costo_visita_presupuesto,
-        precio_final_acordado,
         id_usuario_cliente,
         id_usuario_prestador,
-        id_servicio
+        id_servicio,
+        presupuesto_prestador,
+        precio_final_acordado,
+        descripcion_servicio_snapshot,
+        descripcion_cliente,
+        id_categoria_snapshot,
+        ubicacion_snapshot,
+        costo_visita_snapshot,
+        precio_referencia_snapshot
       )
-      VALUES (?, ?, ?, 'pendiente', NULL, NULL, ?, ?, ?)`,
-      [description, address, date, clientId, providerId, serviceId],
+      VALUES (
+        ?, NULL, NULL, NULL, 'pendiente',
+        ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, NULL
+      )`,
+      [
+        address,
+        clientId,
+        providerId,
+        serviceId,
+        serviceDescription,
+        description,
+        service.id_categoria,
+        service.ubicacion_snapshot,
+        service.costo_visita,
+      ],
     );
 
     await connection.commit();
@@ -66,16 +110,17 @@ export const createRequest = async ({
 };
 
 // Obtener las solicitudes de un cliente
+
 export const getMyRequests = async (clientId) => {
   const [requests] = await pool.execute(
     `SELECT
       s.id_solicitud AS id,
-      s.informacion_servicio AS description,
+      s.descripcion_cliente AS description,
       s.direccion AS address,
       s.fecha_realizacion AS serviceDate,
       s.fecha_solicitud AS requestDate,
       s.estado AS status,
-      s.costo_visita_presupuesto AS visitCost,
+      s.costo_visita_snapshot AS visitCost,
       s.precio_final_acordado AS agreedPrice,
 
       s.id_usuario_prestador AS providerId,
@@ -96,7 +141,7 @@ export const getMyRequests = async (clientId) => {
       ON s.id_servicio = sv.id_servicio
 
     INNER JOIN categoria c
-      ON sv.id_categoria = c.id_categoria
+      ON s.id_categoria_snapshot = c.id_categoria
 
     INNER JOIN tipo_servicio ts
       ON c.id_tipo_servicio = ts.id_tipo_servicio
@@ -111,16 +156,22 @@ export const getMyRequests = async (clientId) => {
 };
 
 // Obtener el detalle de una solicitud del cliente x id de la solicitud
+
 export const getMyRequestById = async (requestId, clientId) => {
   const [requests] = await pool.execute(
     `SELECT
       s.id_solicitud AS id,
-      s.informacion_servicio AS description,
+      s.descripcion_cliente AS description,
+      s.descripcion_servicio_snapshot AS serviceDescription,
       s.direccion AS address,
       s.fecha_realizacion AS serviceDate,
+      s.hora_inicio AS startTime,
+      s.hora_fin AS endTime,
       s.fecha_solicitud AS requestDate,
       s.estado AS status,
-      s.costo_visita_presupuesto AS visitCost,
+      s.costo_visita_snapshot AS visitCost,
+      s.precio_referencia_snapshot AS referencePrice,
+      s.presupuesto_prestador AS providerBudget,
       s.precio_final_acordado AS agreedPrice,
 
       s.id_usuario_prestador AS providerId,
@@ -141,20 +192,20 @@ export const getMyRequestById = async (requestId, clientId) => {
       ON s.id_servicio = sv.id_servicio
 
     INNER JOIN categoria c
-      ON sv.id_categoria = c.id_categoria
+      ON s.id_categoria_snapshot = c.id_categoria
 
     INNER JOIN tipo_servicio ts
       ON c.id_tipo_servicio = ts.id_tipo_servicio
 
     WHERE s.id_solicitud = ?
-    AND s.id_usuario_cliente = ?`,
+      AND s.id_usuario_cliente = ?`,
     [requestId, clientId],
   );
 
   return requests[0] || null;
 };
 
-// Obtener las solicitudes recibidas por el prestador
+
 // Obtener las solicitudes recibidas por el prestador
 export const getMyProviderRequests = async (providerId) => {
   const [requests] = await pool.execute(
