@@ -258,7 +258,8 @@ export const getProviderRequestById = async (requestId, providerId) => {
   const [requests] = await pool.execute(
     `SELECT
       s.id_solicitud AS id,
-      s.descripcion_servicio_snapshot AS description,
+      s.descripcion_servicio_snapshot AS serviceDescription,
+      s.descripcion_cliente AS clientDescription,
       s.direccion AS address,
       s.fecha_realizacion AS serviceDate,
       s.hora_inicio AS startTime,
@@ -294,12 +295,13 @@ export const getProviderRequestById = async (requestId, providerId) => {
       ON c.id_tipo_servicio = ts.id_tipo_servicio
 
     WHERE s.id_solicitud = ?
-    AND s.id_usuario_prestador = ?`,
+      AND s.id_usuario_prestador = ?`,
     [requestId, providerId],
   );
 
   return requests[0] || null;
 };
+
 
 // Actualizar el estado de una solicitud recibida
 export const updateRequestStatus = async (requestId, providerId, status) => {

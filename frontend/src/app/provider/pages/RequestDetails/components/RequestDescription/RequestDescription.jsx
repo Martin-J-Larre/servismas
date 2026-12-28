@@ -1,34 +1,19 @@
-import { FileText, UserRound } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import styles from "./RequestDescription.module.css";
 
-const RequestDescription = ({ description, additionalInfo }) => {
-  const sections = [
-    {
-      title: "Descripción del servicio",
-      content: description,
-      Icon: FileText,
-    },
-    {
-      title: "Información adicional",
-      content: additionalInfo,
-      Icon: UserRound,
-    },
-  ];
-
+const RequestDescription = ({ description }) => {
   return (
     <section className={styles.section}>
-      {sections.map(({ title, content, Icon }) => (
-        <article className={styles.card} key={title}>
-          <h2 className={styles.cardTitle}>
-            <Icon size={13} aria-hidden="true" />
-            {title}
-          </h2>
+      <article className={styles.card}>
+        <h2 className={styles.cardTitle}>
+          <ClipboardList size={15} aria-hidden="true" />
+          Descripción del trabajo solicitado
+        </h2>
 
-          <p className={styles.text}>
-            {content || "No se proporcionó información."}
-          </p>
-        </article>
-      ))}
+        <p className={styles.text}>
+          {description || "El cliente no proporcionó una descripción."}
+        </p>
+      </article>
     </section>
   );
 };

@@ -45,7 +45,7 @@ const mapRequestData = (data) => {
       : "A coordinar",
     time: "A coordinar",
     status: statusMap[data.status] || data.status,
-    additionalInfo: "",
+    description: data.clientDescription || "",
   };
 };
 
@@ -200,10 +200,7 @@ const RequestDetails = () => {
               <RequestSummary request={request} />
             </div>
 
-            <RequestDescription
-              description={request.description}
-              additionalInfo={request.additionalInfo}
-            />
+            <RequestDescription description={request.description} />
 
             <RequestStatusMessage
               status={request.status}

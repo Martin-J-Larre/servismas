@@ -1,7 +1,5 @@
 .section {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  min-width: 0;
 }
 
 .card {
@@ -39,11 +37,6 @@
 }
 
 @media (max-width: 600px) {
-  .section {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
   .card {
     padding: 15px;
   }
