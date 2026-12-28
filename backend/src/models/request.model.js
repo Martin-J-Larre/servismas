@@ -1,7 +1,6 @@
 import pool from "../config/database.js";
 
 // Crear una solicitud de servicio
-
 export const createRequest = async ({
   description,
   address,
@@ -90,6 +89,23 @@ export const createRequest = async ({
       ],
     );
 
+    // 4. Notificar al prestador sobre la nueva solicitud
+    await connection.execute(
+      `INSERT INTO notificacion (
+        id_usuario_destinatario,
+        id_solicitud,
+        tipo,
+        mensaje
+      )
+      VALUES (?, ?, 'nueva_solicitud', ?)`,
+      [
+        providerId,
+        result.insertId,
+        "Recibiste una nueva solicitud de servicio.",
+      ],
+    );
+
+    // 5. Confirmar la transacción
     await connection.commit();
 
     return {
@@ -110,7 +126,6 @@ export const createRequest = async ({
 };
 
 // Obtener las solicitudes de un cliente
-
 export const getMyRequests = async (clientId) => {
   const [requests] = await pool.execute(
     `SELECT
@@ -156,7 +171,6 @@ export const getMyRequests = async (clientId) => {
 };
 
 // Obtener el detalle de una solicitud del cliente x id de la solicitud
-
 export const getMyRequestById = async (requestId, clientId) => {
   const [requests] = await pool.execute(
     `SELECT
@@ -204,7 +218,6 @@ export const getMyRequestById = async (requestId, clientId) => {
 
   return requests[0] || null;
 };
-
 
 // Obtener las solicitudes recibidas por el prestador
 export const getMyProviderRequests = async (providerId) => {
@@ -302,7 +315,6 @@ export const getProviderRequestById = async (requestId, providerId) => {
   return requests[0] || null;
 };
 
-
 // Actualizar el estado de una solicitud recibida
 export const updateRequestStatus = async (requestId, providerId, status) => {
   const allowedStatuses = ["aceptada", "rechazada"];
@@ -311,16 +323,74 @@ export const updateRequestStatus = async (requestId, providerId, status) => {
     throw new Error("El estado indicado no es válido.");
   }
 
-  const [result] = await pool.execute(
-    `UPDATE solicitud
-     SET estado = ?
-     WHERE id_solicitud = ?
-     AND id_usuario_prestador = ?
-     AND estado = 'pendiente'`,
-    [status, requestId, providerId],
-  );
+  const connection = await pool.getConnection();
 
-  return result.affectedRows > 0;
+  try {
+    await connection.beginTransaction();
+
+    // 1. Verificar y bloquear la solicitud pendiente
+    const [requests] = await connection.execute(
+      `SELECT id_solicitud, id_usuario_cliente
+       FROM solicitud
+       WHERE id_solicitud = ?
+         AND id_usuario_prestador = ?
+         AND estado = 'pendiente'
+       FOR UPDATE`,
+      [requestId, providerId],
+    );
+
+    if (requests.length === 0) {
+      await connection.rollback();
+      return false;
+    }
+
+    const clientId = requests[0].id_usuario_cliente;
+
+    // 2. Actualizar el estado de la solicitud
+    const [result] = await connection.execute(
+      `UPDATE solicitud
+       SET estado = ?
+       WHERE id_solicitud = ?
+         AND id_usuario_prestador = ?
+         AND estado = 'pendiente'`,
+      [status, requestId, providerId],
+    );
+
+    if (result.affectedRows === 0) {
+      await connection.rollback();
+      return false;
+    }
+
+    // 3. Generar la notificación correspondiente al cliente
+    const notificationType =
+      status === "aceptada" ? "solicitud_aceptada" : "solicitud_rechazada";
+
+    const notificationMessage =
+      status === "aceptada"
+        ? "Tu solicitud de servicio fue aceptada."
+        : "Tu solicitud de servicio fue rechazada.";
+
+    await connection.execute(
+      `INSERT INTO notificacion (
+        id_usuario_destinatario,
+        id_solicitud,
+        tipo,
+        mensaje
+      )
+      VALUES (?, ?, ?, ?)`,
+      [clientId, requestId, notificationType, notificationMessage],
+    );
+
+    // 4. Confirmar la transacción
+    await connection.commit();
+
+    return true;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 };
 
 // Actualizar la etapa de una solicitud de servicio
