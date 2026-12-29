@@ -393,6 +393,105 @@ export const updateRequestStatus = async (requestId, providerId, status) => {
   }
 };
 
+// Cancelar una solicitud
+export const cancelRequest = async (requestId, userId, reason) => {
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    // 1. Buscar y bloquear la solicitud
+    const [requests] = await connection.execute(
+      `SELECT
+        id_solicitud,
+        id_usuario_cliente,
+        id_usuario_prestador,
+        estado
+       FROM solicitud
+       WHERE id_solicitud = ?
+       FOR UPDATE`,
+      [requestId],
+    );
+
+    if (requests.length === 0) {
+      await connection.rollback();
+      return { found: false, cancelled: false };
+    }
+
+    const request = requests[0];
+
+    // 2. Verificar que el usuario sea participante
+    const isClient = Number(request.id_usuario_cliente) === Number(userId);
+
+    const isProvider = Number(request.id_usuario_prestador) === Number(userId);
+
+    if (!isClient && !isProvider) {
+      await connection.rollback();
+      return { found: false, cancelled: false };
+    }
+
+    // 3. Verificar el estado actual
+    if (!["pendiente", "aceptada"].includes(request.estado)) {
+      await connection.rollback();
+      return { found: true, cancelled: false };
+    }
+
+    // 4. Identificar a la contraparte
+    const recipientId = isClient
+      ? request.id_usuario_prestador
+      : request.id_usuario_cliente;
+
+    // 5. Actualizar la solicitud
+    const [result] = await connection.execute(
+      `UPDATE solicitud
+       SET
+         estado = 'cancelada',
+         id_usuario_cancelacion = ?,
+         fecha_cancelacion = CURRENT_TIMESTAMP,
+         motivo_cancelacion = ?
+       WHERE id_solicitud = ?
+         AND estado IN ('pendiente', 'aceptada')`,
+      [userId, reason, requestId],
+    );
+
+    if (result.affectedRows === 0) {
+      await connection.rollback();
+      return { found: true, cancelled: false };
+    }
+
+    // 6. Generar notificación para la contraparte
+    await connection.execute(
+      `INSERT INTO notificacion (
+        id_usuario_destinatario,
+        id_solicitud,
+        tipo,
+        mensaje
+      )
+      VALUES (?, ?, 'solicitud_cancelada', ?)`,
+      [
+        recipientId,
+        requestId,
+        "Una solicitud de servicio en la que participás fue cancelada.",
+      ],
+    );
+
+    // 7. Confirmar transacción
+    await connection.commit();
+
+    return { found: true, cancelled: true };
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error("Error al revertir la cancelación:", rollbackError);
+    }
+
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+
 // Actualizar la etapa de una solicitud de servicio
 export const updateServiceStage = async (
   requestId,

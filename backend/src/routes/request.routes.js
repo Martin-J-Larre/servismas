@@ -8,6 +8,7 @@ import {
   getProviderRequestByIdController,
   updateRequestStatusController,
   updateServiceStageController,
+  cancelRequestController,
 } from "../controllers/request.controller.js";
 
 import { authenticateToken } from "../middlewares/auth.middleware.js";
@@ -61,6 +62,12 @@ router.patch(
   authenticateToken,
   authorizeRole("provider"),
   updateServiceStageController,
+);
+// Cancelar una solicitud (cliente o prestador participante)
+router.patch(
+  "/:id/cancel",
+  authenticateToken,
+  cancelRequestController,
 );
 
 // Registrar una solicitud (solo clientes autenticados)

@@ -6,6 +6,7 @@ import {
   getProviderRequestById,
   updateRequestStatus,
   updateServiceStage,
+  cancelRequest,
 } from "../models/request.model.js";
 
 // Registrar una solicitud de servicio
@@ -267,6 +268,56 @@ export const updateServiceStageController = async (req, res) => {
 
     return res.status(500).json({
       message: "Error interno al actualizar la etapa del servicio.",
+    });
+  }
+};
+
+// Cancelar una solicitud
+export const cancelRequestController = async (req, res) => {
+  try {
+    const requestId = Number(req.params.id);
+    const userId = req.user.id;
+    const { reason } = req.body;
+
+    if (!Number.isInteger(requestId) || requestId <= 0) {
+      return res.status(400).json({
+        message: "El identificador de la solicitud no es válido.",
+      });
+    }
+
+    if (typeof reason !== "string" || !reason.trim()) {
+      return res.status(400).json({
+        message: "El motivo de cancelación es obligatorio.",
+      });
+    }
+
+    const result = await cancelRequest(requestId, userId, reason.trim());
+
+    if (!result.found) {
+      return res.status(404).json({
+        message: "No se encontró la solicitud o no tenés acceso a ella.",
+      });
+    }
+
+    if (!result.cancelled) {
+      return res.status(409).json({
+        message:
+          "La solicitud no puede cancelarse porque su estado actual no lo permite.",
+      });
+    }
+
+    return res.status(200).json({
+      message: "La solicitud se canceló correctamente.",
+      request: {
+        id: requestId,
+        status: "cancelada",
+      },
+    });
+  } catch (error) {
+    console.error("Error al cancelar la solicitud:", error);
+
+    return res.status(500).json({
+      message: "Error interno al cancelar la solicitud.",
     });
   }
 };
