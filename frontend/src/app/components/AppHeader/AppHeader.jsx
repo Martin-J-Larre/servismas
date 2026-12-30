@@ -13,6 +13,7 @@ import {
 import { useAuth } from "../../hooks/useAuth";
 
 import logo from "../../../assets/logo-transparente-negro.png";
+import NotificationBell from "../Notifications/NotificationBell";
 
 import styles from "./AppHeader.module.css";
 
@@ -132,6 +133,8 @@ const AppHeader = () => {
         </Link>
 
         <div className={styles.actions}>
+          <NotificationBell />
+
           <div className={styles.profileWrapper} ref={profileRef}>
             <button
               type="button"

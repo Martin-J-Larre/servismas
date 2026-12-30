@@ -118,3 +118,11 @@ export const updateProviderServiceStage = (id, currentStatus, newStatus) =>
       newStatus,
     }),
   });
+
+// Cancelar una solicitud (cliente o prestador)
+export const cancelRequest = async (id, reason) => {
+  return apiRequest(`/requests/${id}/cancel`, {
+    method: "PATCH",
+    body: JSON.stringify({ reason }),
+  });
+};
