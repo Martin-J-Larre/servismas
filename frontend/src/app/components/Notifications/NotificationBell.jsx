@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
 
 import {
   getNotifications,
@@ -10,14 +12,27 @@ import {
 
 import styles from "./NotificationBell.module.css";
 
+const PAGE_SIZE = 6;
+
 const NotificationBell = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
 
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const isProvider = user?.accountType === "provider";
+
   const dropdownRef = useRef(null);
+  const listRef = useRef(null);
+  const pendingReadIds = useRef(new Set());
+  const loadingMoreRef = useRef(false);
 
   // Consultar contador de notificaciones no leídas
   const fetchUnreadCount = async () => {
@@ -29,15 +44,20 @@ const NotificationBell = () => {
     }
   };
 
-  // Obtener notificaciones
+  // Obtener primera página de notificaciones
   const fetchNotifications = async () => {
     try {
       setIsLoading(true);
       setError("");
+      setNotifications([]);
+      setOffset(0);
+      setHasMore(false);
 
-      const data = await getNotifications(6, 0);
+      const data = await getNotifications(PAGE_SIZE, 0);
 
       setNotifications(data.notifications);
+      setOffset(data.pagination.limit);
+      setHasMore(data.pagination.hasMore);
     } catch (error) {
       console.error("Error al obtener las notificaciones:", error);
       setError("No se pudieron cargar las notificaciones.");
@@ -46,36 +66,107 @@ const NotificationBell = () => {
     }
   };
 
-  // Abrir o cerrar el dropdown
-  const handleToggle = async () => {
-    const nextState = !isOpen;
-    setIsOpen(nextState);
+  // Cargar siguientes notificaciones
+  const loadMoreNotifications = async () => {
+    if (!hasMore || loadingMoreRef.current) return;
 
-    if (nextState) {
-      await Promise.all([fetchNotifications(), fetchUnreadCount()]);
+    loadingMoreRef.current = true;
+    setIsLoadingMore(true);
+
+    try {
+      const data = await getNotifications(PAGE_SIZE, offset);
+
+      setNotifications((previous) => {
+        const existingIds = new Set(
+          previous.map((notification) => notification.id),
+        );
+
+        const newNotifications = data.notifications.filter(
+          (notification) => !existingIds.has(notification.id),
+        );
+
+        return [...previous, ...newNotifications];
+      });
+
+      setOffset(offset + data.pagination.limit);
+      setHasMore(data.pagination.hasMore);
+    } catch (error) {
+      console.error("Error al cargar más notificaciones:", error);
+    } finally {
+      loadingMoreRef.current = false;
+      setIsLoadingMore(false);
+    }
+  };
+
+  // Detectar proximidad al final de la lista
+  const handleListScroll = () => {
+    const list = listRef.current;
+
+    if (!list || !hasMore || isLoadingMore) return;
+
+    const isNearBottom =
+      list.scrollTop + list.clientHeight >= list.scrollHeight - 60;
+
+    if (isNearBottom) {
+      loadMoreNotifications();
     }
   };
 
   // Marcar una notificación como leída
   const handleMarkAsRead = async (notificationId) => {
+    if (pendingReadIds.current.has(notificationId)) return;
+
+    const notification = notifications.find(
+      (item) => item.id === notificationId,
+    );
+
+    if (!notification || Number(notification.isRead) !== 0) return;
+
+    pendingReadIds.current.add(notificationId);
+
     try {
       await markNotificationAsRead(notificationId);
 
       setNotifications((previous) =>
-        previous.map((notification) =>
-          notification.id === notificationId
-            ? { ...notification, isRead: 1 }
-            : notification,
+        previous.map((item) =>
+          item.id === notificationId ? { ...item, isRead: 1 } : item,
         ),
       );
 
       setUnreadCount((previous) => Math.max(0, previous - 1));
     } catch (error) {
       console.error("Error al marcar la notificación:", error);
+    } finally {
+      pendingReadIds.current.delete(notificationId);
     }
   };
 
-  // Marcar todas como leídas
+  // Abrir una notificación y navegar a la solicitud
+  const handleNotificationClick = async (notification) => {
+    setIsOpen(false);
+
+    const requestPath = isProvider
+      ? `/app/prestador/solicitudes/${notification.requestId}`
+      : `/app/cliente/mis-solicitudes/${notification.requestId}`;
+
+    navigate(requestPath);
+
+    await handleMarkAsRead(notification.id);
+  };
+
+  // Abrir o cerrar el dropdown
+  const handleToggle = async () => {
+    const nextState = !isOpen;
+    setIsOpen(nextState);
+
+    if (nextState) {
+      loadingMoreRef.current = false;
+
+      await Promise.all([fetchNotifications(), fetchUnreadCount()]);
+    }
+  };
+
+  // Marcar todas las notificaciones como leídas
   const handleMarkAllAsRead = async () => {
     try {
       await markAllNotificationsAsRead();
@@ -164,29 +255,46 @@ const NotificationBell = () => {
           ) : notifications.length === 0 ? (
             <p className={styles.feedback}>No tenés notificaciones.</p>
           ) : (
-            <div className={styles.list}>
+            <div
+              className={styles.list}
+              ref={listRef}
+              onScroll={handleListScroll}
+            >
               {notifications.map((notification) => (
                 <div
                   key={notification.id}
                   className={`${styles.notification} ${
-                    !notification.isRead ? styles.unread : ""
+                    Number(notification.isRead) === 0 ? styles.unread : ""
                   }`}
                 >
-                  <div className={styles.notificationContent}>
-                    <p>{notification.message}</p>
+                  <Link
+                    to={
+                      isProvider
+                        ? `/app/prestador/solicitudes/${notification.requestId}`
+                        : `/app/cliente/mis-solicitudes/${notification.requestId}`
+                    }
+                    className={styles.notificationLink}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      handleNotificationClick(notification);
+                    }}
+                  >
+                    <div className={styles.notificationContent}>
+                      <p>{notification.message}</p>
 
-                    <span>
-                      {new Date(notification.createdAt).toLocaleString(
-                        "es-AR",
-                        {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        },
-                      )}
-                    </span>
-                  </div>
+                      <span>
+                        {new Date(notification.createdAt).toLocaleString(
+                          "es-AR",
+                          {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          },
+                        )}
+                      </span>
+                    </div>
+                  </Link>
 
-                  {!notification.isRead && (
+                  {Number(notification.isRead) === 0 && (
                     <button
                       type="button"
                       className={styles.readButton}
@@ -198,6 +306,12 @@ const NotificationBell = () => {
                   )}
                 </div>
               ))}
+
+              {isLoadingMore && (
+                <p className={styles.feedback}>
+                  Cargando más notificaciones...
+                </p>
+              )}
             </div>
           )}
         </div>

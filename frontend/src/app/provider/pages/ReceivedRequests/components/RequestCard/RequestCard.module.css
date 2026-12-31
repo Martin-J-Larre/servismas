@@ -122,6 +122,58 @@
   background-color: #d95353;
 }
 
+/* Solicitudes canceladas */
+.cancelled {
+  border-color: #e1e5e9;
+  background-color: #f1f3f5;
+  color: #68737d;
+}
+
+.cancelled .statusDot {
+  background-color: #89939d;
+}
+
+/* Estados de coordinación y ejecución */
+.coordinated {
+  border-color: #d8e5f5;
+  background-color: #eff5fc;
+  color: #4775a8;
+}
+
+.coordinated .statusDot {
+  background-color: #4775a8;
+}
+
+.inExecution {
+  border-color: #d8e5f5;
+  background-color: #eff5fc;
+  color: #4775a8;
+}
+
+.inExecution .statusDot {
+  background-color: #4775a8;
+}
+
+.pendingConfirmation {
+  border-color: #eee0c5;
+  background-color: #fff8eb;
+  color: #a97612;
+}
+
+.pendingConfirmation .statusDot {
+  background-color: #a97612;
+}
+
+.completed {
+  border-color: #d0eddb;
+  background-color: #eff9f3;
+  color: #168d60;
+}
+
+.completed .statusDot {
+  background-color: #168d60;
+}
+
 .unknown {
   border-color: #e3ebe5;
   background-color: #f6f8f6;

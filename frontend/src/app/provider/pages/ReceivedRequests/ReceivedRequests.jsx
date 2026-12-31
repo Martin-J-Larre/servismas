@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import AppHeader from "../../../components/AppHeader/AppHeader";
@@ -15,6 +15,12 @@ const statusMap = {
   pendiente: "pending",
   aceptada: "accepted",
   rechazada: "rejected",
+  coordinada: "coordinated",
+  en_ejecucion: "inExecution",
+  pendiente_confirmacion_finalizacion: "pendingConfirmation",
+  finalizada: "completed",
+  completada: "completed",
+  cancelada: "cancelled",
 };
 
 const formatDate = (date) => {
@@ -43,7 +49,7 @@ const mapRequestData = (request) => {
     time: null,
     location: request.address || "",
     price: request.visitCost != null ? `$${request.visitCost}` : "A convenir",
-    status: statusMap[request.status?.toLowerCase()] || request.status,
+    status: statusMap[request.status?.toLowerCase()] ?? request.status,
   };
 };
 
@@ -73,7 +79,7 @@ const ReceivedRequests = () => {
         if (isActive) {
           setRequests([]);
           setLoadError(
-            error.message || "No se pudieron cargar las solicitudes recibidas.",
+            error.message || "No se pudieron cargar las solicitudes.",
           );
         }
       } finally {
@@ -94,18 +100,28 @@ const ReceivedRequests = () => {
     navigate(`/app/prestador/solicitudes/${id}`);
   };
 
-  const pendingCount = requests.filter(
-    (request) => request.status === "pending",
-  ).length;
+  const counts = useMemo(
+    () => ({
+      total: requests.length,
+      pending: requests.filter((request) => request.status === "pending")
+        .length,
+      accepted: requests.filter((request) => request.status === "accepted")
+        .length,
+      rejected: requests.filter((request) => request.status === "rejected")
+        .length,
+      cancelled: requests.filter((request) => request.status === "cancelled")
+        .length,
+    }),
+    [requests],
+  );
 
-  const acceptedCount = requests.filter(
-    (request) => request.status === "accepted",
-  ).length;
+  const filteredRequests = useMemo(() => {
+    if (activeFilter === "all") {
+      return requests;
+    }
 
-  const filteredRequests =
-    activeFilter === "all"
-      ? requests
-      : requests.filter((request) => request.status === activeFilter);
+    return requests.filter((request) => request.status === activeFilter);
+  }, [requests, activeFilter]);
 
   return (
     <div className={styles.page}>
@@ -114,45 +130,32 @@ const ReceivedRequests = () => {
       <main className={styles.main}>
         <header className={styles.pageHeader}>
           <div className={styles.heading}>
-            <span className={styles.eyebrow}>SOLICITUDES</span>
+            <h1>Solicitudes</h1>
 
-            <h1>Solicitudes recibidas</h1>
-
-            <p>
-              Revisá las solicitudes de clientes y gestioná los servicios que te
-              solicitaron.
-            </p>
-          </div>
-
-          <div className={styles.stats}>
-            <div className={`${styles.statBadge} ${styles.pendingBadge}`}>
-              <span />
-              {pendingCount} pendiente{pendingCount !== 1 ? "s" : ""}
-            </div>
-
-            <div className={`${styles.statBadge} ${styles.acceptedBadge}`}>
-              <span />
-              {acceptedCount} aceptada{acceptedCount !== 1 ? "s" : ""}
-            </div>
+            <p>Consultá y gestioná las solicitudes de tus clientes.</p>
           </div>
         </header>
 
         {isLoading ? (
-          <p role="status">Cargando solicitudes...</p>
+          <p className={styles.message} role="status">
+            Cargando solicitudes...
+          </p>
         ) : loadError ? (
-          <p role="alert">{loadError}</p>
+          <p className={styles.errorMessage} role="alert">
+            {loadError}
+          </p>
         ) : (
           <>
             <RequestFilters
               activeFilter={activeFilter}
               onFilterChange={setActiveFilter}
-              requests={requests}
+              counts={counts}
+              disabled={isLoading}
             />
 
-            {pendingCount > 0 &&
-              activeFilter !== "accepted" &&
-              activeFilter !== "rejected" && (
-                <RequestAlert count={pendingCount} />
+            {counts.pending > 0 &&
+              (activeFilter === "all" || activeFilter === "pending") && (
+                <RequestAlert count={counts.pending} />
               )}
 
             <section
@@ -169,10 +172,26 @@ const ReceivedRequests = () => {
                 ))
               ) : (
                 <div className={styles.emptyState}>
-                  <h2>No hay solicitudes en esta categoría</h2>
+                  <h2>
+                    {requests.length === 0
+                      ? "Todavía no tenés solicitudes"
+                      : "No hay solicitudes en esta categoría"}
+                  </h2>
+
                   <p>
-                    Cuando recibas solicitudes con este estado, aparecerán acá.
+                    {requests.length === 0
+                      ? "Cuando recibas solicitudes de clientes, aparecerán acá."
+                      : "Probá seleccionando otra categoría."}
                   </p>
+
+                  {activeFilter !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveFilter("all")}
+                    >
+                      Ver todas las solicitudes
+                    </button>
+                  )}
                 </div>
               )}
             </section>

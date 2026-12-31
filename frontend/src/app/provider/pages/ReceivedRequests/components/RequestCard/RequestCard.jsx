@@ -3,7 +3,6 @@ import {
   Clock3,
   MapPin,
   ArrowUpRight,
-  ClipboardList,
   DollarSign,
 } from "lucide-react";
 
@@ -13,6 +12,11 @@ const statusLabels = {
   pending: "Pendiente",
   accepted: "Aceptada",
   rejected: "Rechazada",
+  coordinated: "Coordinada",
+  inExecution: "En ejecución",
+  pendingConfirmation: "Pendiente de confirmación",
+  completed: "Finalizada",
+  cancelled: "Cancelada",
 };
 
 const RequestCard = ({ request, onViewRequest }) => {

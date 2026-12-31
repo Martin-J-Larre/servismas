@@ -5,9 +5,9 @@
 }
 
 .main {
-  width: min(1120px, calc(100% - 48px));
+  width: min(1200px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 32px 0 48px;
+  padding: 36px 0 48px;
 }
 
 .pageHeader {
@@ -15,91 +15,41 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 19px;
+  margin-bottom: 24px;
 }
 
 .heading {
   min-width: 0;
 }
 
-.eyebrow {
-  display: block;
-  margin-bottom: 5px;
-  color: #168d60;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 1.2px;
-}
-
 .heading h1 {
   margin: 0;
-  color: #26372e;
-  font-size: clamp(22px, 2.5vw, 27px);
+  color: #202b26;
+  font-size: 28px;
   font-weight: 750;
-  letter-spacing: -0.7px;
+  letter-spacing: -0.8px;
 }
 
 .heading p {
   margin: 7px 0 0;
-  color: #849087;
-  font-size: 10px;
-  line-height: 1.6;
-}
-
-.stats {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-}
-
-.statBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border: 1px solid;
-  border-radius: 8px;
-  font-size: 9px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.statBadge > span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-}
-
-.pendingBadge {
-  border-color: #f7e4a7;
-  background-color: #fffaf0;
-  color: #b7791f;
-}
-
-.pendingBadge > span {
-  background-color: #e9a000;
-}
-
-.acceptedBadge {
-  border-color: #cfeedd;
-  background-color: #eff9f3;
-  color: #168d60;
-}
-
-.acceptedBadge > span {
-  background-color: #168d60;
+  color: #7b8982;
+  font-size: 13px;
 }
 
 .requestList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 9px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+  margin-top: 20px;
 }
 
 .emptyState {
-  padding: 36px 20px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 44px 20px;
   border: 1px solid #e1e9e4;
   border-radius: 10px;
   background-color: #ffffff;
@@ -109,35 +59,66 @@
 .emptyState h2 {
   margin: 0;
   color: #34443a;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .emptyState p {
-  margin: 8px 0 0;
+  margin: 0;
   color: #849087;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
+}
+
+.emptyState button {
+  margin-top: 6px;
+  padding: 8px 12px;
+  color: #16845b;
+  background-color: #ffffff;
+  border: 1px solid #b8dfcc;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.emptyState button:hover {
+  background-color: #e9f7ef;
+}
+
+.message,
+.errorMessage {
+  padding: 28px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.message {
+  color: #849087;
+  background-color: #ffffff;
+}
+
+.errorMessage {
+  color: #b54747;
+  background-color: #fff5f5;
+}
+
+.emptyState button:focus-visible {
+  outline: 2px solid #16845b;
+  outline-offset: 2px;
 }
 
 @media (max-width: 700px) {
   .main {
     width: calc(100% - 32px);
-    padding-top: 24px;
+    padding-top: 28px;
   }
 
-  .pageHeader {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 14px;
+  .requestList {
+    grid-template-columns: 1fr;
   }
 
-  .stats {
-    flex-wrap: wrap;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page * {
-    scroll-behavior: auto;
+  .heading h1 {
+    font-size: 24px;
   }
 }

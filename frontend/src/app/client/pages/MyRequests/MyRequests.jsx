@@ -23,6 +23,7 @@ const formatDate = (date) => {
   // Evita desplazamientos de fecha al interpretar valores YYYY-MM-DD.
   if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     const [year, month, day] = date.split("-").map(Number);
+
     return new Date(year, month - 1, day).toLocaleDateString("es-AR", {
       day: "numeric",
       month: "long",
@@ -77,6 +78,7 @@ const MyRequests = () => {
     fetchRequests();
   }, []);
 
+  // Calcular cantidades por estado
   const counts = useMemo(
     () => ({
       total: requests.length,
@@ -86,10 +88,13 @@ const MyRequests = () => {
         .length,
       rejected: requests.filter((request) => request.status === "Rechazada")
         .length,
+      cancelled: requests.filter((request) => request.status === "Cancelada")
+        .length,
     }),
     [requests],
   );
 
+  // Filtrar solicitudes según la categoría seleccionada
   const filteredRequests = useMemo(() => {
     if (activeFilter === "Todas") {
       return requests;
@@ -128,6 +133,7 @@ const MyRequests = () => {
             <ArrowLeft size={15} />
             Volver
           </button>
+
           <header className={styles.pageHeader}>
             <div>
               <h1 className={styles.title}>Mis solicitudes</h1>
@@ -141,6 +147,7 @@ const MyRequests = () => {
             className={styles.summary}
             aria-label="Resumen de solicitudes"
           >
+            {/* Total */}
             <button
               type="button"
               className={`${styles.summaryCard} ${styles.totalCard} ${
@@ -154,6 +161,7 @@ const MyRequests = () => {
               <span>Total</span>
             </button>
 
+            {/* Pendientes */}
             <button
               type="button"
               className={`${styles.summaryCard} ${styles.pendingCard} ${
@@ -167,6 +175,7 @@ const MyRequests = () => {
               <span>Pendientes</span>
             </button>
 
+            {/* Aceptadas */}
             <button
               type="button"
               className={`${styles.summaryCard} ${styles.acceptedCard} ${
@@ -180,6 +189,7 @@ const MyRequests = () => {
               <span>Aceptadas</span>
             </button>
 
+            {/* Rechazadas */}
             <button
               type="button"
               className={`${styles.summaryCard} ${styles.rejectedCard} ${
@@ -191,6 +201,20 @@ const MyRequests = () => {
             >
               <strong>{counts.rejected}</strong>
               <span>Rechazadas</span>
+            </button>
+
+            {/* Canceladas */}
+            <button
+              type="button"
+              className={`${styles.summaryCard} ${styles.cancelledCard} ${
+                activeFilter === "Cancelada" ? styles.summaryActive : ""
+              }`}
+              onClick={() => setActiveFilter("Cancelada")}
+              aria-pressed={activeFilter === "Cancelada"}
+              disabled={isLoading}
+            >
+              <strong>{counts.cancelled}</strong>
+              <span>Canceladas</span>
             </button>
           </section>
 
@@ -219,16 +243,19 @@ const MyRequests = () => {
             ) : (
               <div className={styles.emptyState}>
                 <ClipboardList size={28} />
+
                 <h2>
                   {requests.length === 0
                     ? "Todavía no tenés solicitudes"
                     : "No hay solicitudes en esta categoría"}
                 </h2>
+
                 <p>
                   {requests.length === 0
                     ? "Cuando solicites un servicio, aparecerá acá."
                     : "Probá seleccionando otra categoría."}
                 </p>
+
                 {activeFilter !== "Todas" && (
                   <button
                     type="button"

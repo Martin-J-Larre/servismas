@@ -55,7 +55,7 @@
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -114,6 +114,15 @@
 
 .requestsSection {
   min-width: 0;
+}
+
+.cancelledCard {
+  background-color: #f1f3f5;
+  border-color: #e1e5e9;
+}
+
+.cancelledCard strong {
+  color: #68737d;
 }
 
 .toolbar {

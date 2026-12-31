@@ -1,83 +1,109 @@
 .filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
-.filterButton {
-  display: inline-flex;
+.filterCard {
+  display: flex;
+  min-width: 0;
+  min-height: 74px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 28px;
-  padding: 5px 11px;
-  border: 1px solid #e3ebe5;
-  border-radius: 7px;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid #dce5e0;
+  border-radius: 10px;
   background-color: #ffffff;
-  color: #77847b;
   font-family: inherit;
-  font-size: 10px;
-  font-weight: 500;
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
     border-color 0.2s ease,
-    color 0.2s ease;
+    box-shadow 0.2s ease;
 }
 
-.filterButton:hover:not(.active) {
-  border-color: #b9d9c7;
-  background-color: #f8fcf9;
-  color: #168d60;
+.filterCard strong {
+  color: #26332c;
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.filterCard span {
+  color: #68776f;
+  font-size: 10px;
+}
+
+.totalCard {
+  background-color: #ffffff;
+}
+
+.pendingCard {
+  background-color: #fffbeb;
+  border-color: #f4ead0;
+}
+
+.pendingCard strong {
+  color: #f08a00;
+}
+
+.acceptedCard {
+  background-color: #eaf7f0;
+  border-color: #d8ece1;
+}
+
+.acceptedCard strong {
+  color: #16845b;
+}
+
+.rejectedCard {
+  background-color: #fff1f1;
+  border-color: #f4dddd;
+}
+
+.rejectedCard strong {
+  color: #e32636;
+}
+
+.cancelledCard {
+  background-color: #f1f3f5;
+  border-color: #e1e5e9;
+}
+
+.cancelledCard strong {
+  color: #68737d;
+}
+
+.filterCard:hover {
+  border-color: #9ccdb5;
+  box-shadow: 0 2px 6px rgb(30 60 42 / 6%);
 }
 
 .active {
   border-color: #168d60;
-  background-color: #168d60;
-  color: #ffffff;
-  box-shadow: 0 3px 7px rgb(22 141 96 / 15%);
+  box-shadow: 0 0 0 1px #168d60;
 }
 
-.count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 5px;
-  background-color: #f0f4f1;
-  color: #849087;
-  font-size: 9px;
-  line-height: 1;
-}
-
-.activeCount {
-  background-color: rgb(255 255 255 / 20%);
-  color: #ffffff;
-}
-
-.filterButton:focus-visible {
+.filterCard:focus-visible {
   outline: 2px solid #168d60;
   outline-offset: 3px;
 }
 
-@media (max-width: 480px) {
-  .filters {
-    gap: 5px;
-  }
+.filterCard:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
-  .filterButton {
-    gap: 5px;
-    padding: 5px 8px;
-    font-size: 9px;
+@media (max-width: 700px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .filterButton {
+  .filterCard {
     transition: none;
   }
 }
